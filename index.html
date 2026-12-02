@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faculty Prompt Builder</title>
+<style>
+:root{
+  --bg:#f5f7fa; --panel:#ffffff; --ink:#1b2430; --muted:#4f5b6b; --line:#d6dde6;
+  --primary:#1f3a5f; --primary-ink:#ffffff; --accent:#0f6b63; --accent-soft:#e3f2f0;
+  --warn:#8a4b00; --warn-soft:#fff4e0; --focus:#c25e00; --code:#f0f3f7;
+  --radius:10px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.skip{position:absolute;left:-999px;top:0;background:#fff;padding:8px}
+.skip:focus{left:8px;z-index:10}
+header.top{height:56px;display:flex;align-items:center;gap:16px;padding:0 20px;background:var(--primary);color:var(--primary-ink)}
+header.top h1{font-size:18px;margin:0;font-weight:650}
+header.top .status{margin-left:auto;font-size:13px;opacity:.9}
+header.top button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+header.top button:hover{background:rgba(255,255,255,.12)}
+.shell{display:grid;grid-template-columns:230px minmax(360px,1fr) minmax(420px,1.15fr);height:calc(100vh - 56px)}
+nav.steps{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:14px 10px}
+nav.steps ol{list-style:none;margin:0;padding:0}
+nav.steps button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;border-radius:8px;padding:9px 10px;font:inherit;color:var(--ink);cursor:pointer}
+nav.steps button:hover{background:var(--bg)}
+nav.steps button[aria-current="step"]{background:var(--accent-soft);font-weight:650}
+.num{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:650;border:2px solid var(--line);color:var(--muted);background:#fff}
+.done .num{background:var(--accent);border-color:var(--accent);color:#fff}
+.need .num{border-color:var(--warn);color:var(--warn)}
+nav.steps .hint{font-size:12px;color:var(--muted);margin:14px 10px 0}
+main.form{overflow:auto;padding:22px 26px 30px}
+main.form h2{margin:0 0 4px;font-size:21px}
+main.form .lead{margin:0 0 18px;color:var(--muted)}
+.field{margin:0 0 16px}
+.field>label,.field>.lab,fieldset legend{display:block;font-weight:600;margin-bottom:5px}
+.help{font-size:13px;color:var(--muted);margin:3px 0 0}
+input[type=text],input[type=number],select,textarea{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid #9aa6b5;border-radius:8px;padding:8px 10px}
+textarea{min-height:90px;resize:vertical}
+fieldset{border:0;margin:0 0 16px;padding:0}
+.choices{display:grid;gap:8px}
+.choices.two{grid-template-columns:1fr 1fr}
+.choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 11px;cursor:pointer}
+.choice:hover{border-color:#8796a8}
+.choice input{margin-top:3px;accent-color:var(--accent);width:17px;height:17px;flex:0 0 auto}
+.choice small{display:block;color:var(--muted);font-size:12.5px}
+.choice:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.choices.three{grid-template-columns:1fr 1fr 1fr}
+.role{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;background:#fff;margin:0 0 12px}
+.role h3{font-size:15.5px;margin:0 0 2px;display:flex;align-items:center;gap:10px}
+.role h3 .tag{margin-left:auto;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 9px}
+.role>p{margin:0 0 8px;font-size:13.5px;color:var(--muted)}
+.role fieldset{margin:0}
+.role legend{font-size:13.5px}
+.role.off{background:#fafbfc}
+.role .core{font-size:13.5px;margin:0 0 10px;padding:7px 10px;background:var(--bg);border-radius:6px}
+.role .tasks legend{font-size:13.5px}
+.role .tasks .choice{padding:7px 10px}
+.linkbtn{font:inherit;font-size:13px;background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
+.role .choice.top{border:0;padding:0;background:none;margin:0 0 8px}
+.sub{margin:6px 0 4px 28px;padding:10px 12px;border-left:3px solid var(--accent);background:#fafcfd;display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.sub .field{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font:inherit;font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;cursor:pointer;color:var(--ink)}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.note{background:var(--warn-soft);border-left:4px solid var(--warn);padding:9px 12px;border-radius:6px;font-size:13.5px;margin:0 0 16px}
+.info{background:var(--accent-soft);border-left:4px solid var(--accent);padding:9px 12px;border-radius:6px;font-size:13.5px;margin:0 0 16px}
+.navbtns{display:flex;justify-content:space-between;margin-top:22px}
+.btn{font:inherit;border-radius:8px;padding:8px 16px;cursor:pointer;border:1px solid var(--primary);background:#fff;color:var(--primary);font-weight:600}
+.btn.primary{background:var(--primary);color:#fff}
+.btn:hover{filter:brightness(.95)}
+.btn.small{padding:5px 11px;font-size:13px}
+.export{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+aside.preview{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.ptop{padding:12px 16px 0;border-bottom:1px solid var(--line)}
+.ptop h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:10px}
+.ptop h2 .meta{font-weight:400;font-size:12.5px;color:var(--muted);margin-left:auto}
+[role=tablist]{display:flex;gap:2px;overflow-x:auto}
+[role=tab]{font:inherit;font-size:13px;border:0;background:none;padding:8px 10px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;color:var(--muted)}
+[role=tab][aria-selected=true]{border-bottom-color:var(--accent);color:var(--ink);font-weight:650}
+.pbody{flex:1;overflow:auto;padding:14px 16px 20px;min-height:0}
+.before{font-size:13.5px;margin:0 0 10px}
+.ptools{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.ptools label{font-size:13px;display:flex;gap:6px;align-items:center;margin-left:auto}
+pre.prompt{white-space:pre-wrap;word-wrap:break-word;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 0 12px}
+.why{font-size:13px;margin:0 0 12px;padding:0;list-style:none}
+.why li{border-left:3px solid var(--accent);padding:4px 10px;margin:0 0 6px;background:#fafcfd}
+.why b{color:var(--accent)}
+.checkpoint{font-size:13.5px;background:var(--accent-soft);border-radius:8px;padding:9px 12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}}
+@media (max-width:1100px){
+  .shell{grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto auto;height:auto}
+  aside.preview{grid-column:1 / -1;border-left:0;border-top:1px solid var(--line);min-height:70vh}
+}
+@media (max-width:700px){
+  header.top{height:auto;flex-wrap:wrap;padding:10px 16px;gap:8px}
+  header.top h1{width:100%}
+  header.top .status{display:none}
+  .shell{grid-template-columns:minmax(0,1fr);height:auto}
+  .shell>*{min-width:0}
+  nav.steps .hint{display:none}
+  nav.steps{border-right:0;border-bottom:1px solid var(--line)}
+  nav.steps ol{display:flex;overflow-x:auto}
+  nav.steps button .lbl{display:none}
+  .choices.two,.choices.three,.sub,.export{grid-template-columns:1fr}
+  main.form{padding:16px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#form">Skip to the form</a>
+<header class="top">
+  <h1>Faculty Prompt Builder</h1>
+  <span class="status" id="status" aria-live="polite"></span>
+  <button type="button" id="btnLoad">Open settings</button>
+  <button type="button" id="btnSave">Save settings</button>
+  <button type="button" id="btnNew">Start over</button>
+  <input type="file" id="fileIn" accept=".json,application/json" hidden>
+</header>
+<div class="shell">
+  <nav class="steps" aria-label="Builder steps"><ol id="stepList"></ol>
+    <p class="hint">Your prompts update on the right as you choose. Steps marked with an orange ring need an answer.</p>
+  </nav>
+  <main class="form" id="form" tabindex="-1"></main>
+  <aside class="preview" aria-label="Your prompts">
+    <div class="ptop">
+      <h2>Your prompts <span class="meta" id="pmeta"></span></h2>
+      <div role="tablist" id="tabs" aria-label="Prompt stages"></div>
+    </div>
+    <div class="pbody" id="pbody" role="tabpanel" tabindex="0"></div>
+  </aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const OPTIONS = {"audiences": [{"id": "k5", "label": "Elementary (grades K-5)", "group": "K-12", "reading": "grade 2 to 4 for student-facing text", "segmentMax": 8, "notes": "Use concrete, familiar examples and short activities. Keep student-facing text very short and pair it with pictures. Content must be age-appropriate and safe for young children.", "standardsHint": "Common Core, NGSS, CSTA, or your state standards", "learners": "elementary students (grades K-5)"}, {"id": "g68", "label": "Middle school (grades 6-8)", "group": "K-12", "reading": "grade 6", "segmentMax": 10, "notes": "Use examples from students' daily lives. Build in movement, talk, and choice. Content must be age-appropriate for young teens.", "standardsHint": "Common Core, NGSS, CSTA, or your state standards", "learners": "middle school students"}, {"id": "g912", "label": "High school (grades 9-12)", "group": "K-12", "reading": "grade 8 to 9", "segmentMax": 12, "notes": "Connect content to careers, college, and students' own interests. Content must be appropriate for minors.", "standardsHint": "Common Core, NGSS, CSTA, CTE, or your state standards", "learners": "high school students"}, {"id": "dual", "label": "Dual credit / early college", "group": "K-12", "reading": "grade 10", "segmentMax": 15, "notes": "Hold college-level rigor while giving high school students extra structure and worked examples. Content must be appropriate for minors.", "standardsHint": "the college course outcomes and your state standards", "learners": "dual-credit high school students"}, {"id": "cc_transfer", "label": "Community college (transfer)", "group": "College", "reading": "grade 10", "segmentMax": 15, "notes": "Learners vary widely in age, preparation, and work schedules. Give clear structure, worked examples, and relevance to further study.", "standardsHint": "the official course outcomes and transfer (articulation) requirements", "learners": "community college transfer students"}, {"id": "cc_cte", "label": "Community college (career and technical)", "group": "College", "reading": "grade 9 to 10", "segmentMax": 15, "notes": "Tie every concept to real job tasks. Use hands-on practice and workplace scenarios. Connect to industry credentials where relevant.", "standardsHint": "industry standards, program accreditation, or credential objectives", "learners": "community college career and technical students"}, {"id": "ugrad", "label": "University (undergraduate)", "group": "College", "reading": "grade 12", "segmentMax": 15, "notes": "Build disciplinary thinking, not just recall. Include analysis of evidence and competing views.", "standardsHint": "course outcomes and program accreditation", "learners": "undergraduate university students"}, {"id": "grad", "label": "Graduate", "group": "College", "reading": "plain academic English", "segmentMax": 20, "notes": "Assume strong foundations. Emphasize synthesis, critique of research, and application to professional or research problems.", "standardsHint": "program outcomes and accreditation", "learners": "graduate students"}, {"id": "faculty_pd", "label": "Faculty professional development", "group": "Professional", "reading": "grade 10", "segmentMax": 12, "notes": "Learners are busy professionals. Apply adult-learning principles: respect their experience, solve real teaching problems, and leave them with something they can use next week.", "standardsHint": "your institution's teaching framework or professional standards", "learners": "faculty in a professional development setting"}, {"id": "workforce", "label": "Workforce / corporate training", "group": "Professional", "reading": "grade 9", "segmentMax": 12, "notes": "Focus on job performance. Use realistic workplace scenarios and practice that mirrors the job.", "standardsHint": "job role frameworks or certification objectives", "learners": "adult workforce learners"}], "scopes": [{"id": "lesson", "label": "Single lesson or class session"}, {"id": "module", "label": "Module (several lessons)"}, {"id": "unit", "label": "Unit"}, {"id": "course", "label": "Full course"}], "existing": [{"id": "none", "label": "Nothing yet", "mode": "develop", "noun": ""}, {"id": "outline", "label": "An outline or notes", "mode": "expand", "noun": "outline or notes"}, {"id": "syllabus", "label": "A syllabus", "mode": "expand", "noun": "syllabus"}, {"id": "slides", "label": "Slides or lecture notes", "mode": "verify", "noun": "slides or lecture notes"}, {"id": "full", "label": "Full materials I want to improve", "mode": "verify", "noun": "materials"}], "bloom": [{"id": "remember", "label": "Remember"}, {"id": "understand", "label": "Understand"}, {"id": "apply", "label": "Apply"}, {"id": "analyze", "label": "Analyze"}, {"id": "evaluate", "label": "Evaluate"}, {"id": "create", "label": "Create"}], "approaches": [{"id": "recommend", "label": "Let the instructional designer recommend"}, {"id": "active", "label": "Active learning"}, {"id": "case", "label": "Case-based learning"}, {"id": "pbl", "label": "Problem-based learning"}, {"id": "flipped", "label": "Flipped classroom"}, {"id": "direct", "label": "Direct instruction with guided practice"}, {"id": "inquiry", "label": "Inquiry-based learning"}, {"id": "game", "label": "Game-based learning"}], "modalities": [{"id": "in_person", "label": "In person"}, {"id": "online_async", "label": "Online, asynchronous"}, {"id": "online_sync", "label": "Online, live"}, {"id": "hybrid", "label": "Hybrid"}, {"id": "hyflex", "label": "HyFlex"}], "materials": [{"id": "lesson", "label": "Lesson plan"}, {"id": "slides", "label": "Slide deck"}, {"id": "assessment", "label": "Assessment"}, {"id": "interactive", "label": "Interactive activity"}], "assessmentTypes": [{"id": "quiz", "label": "Quiz"}, {"id": "exam", "label": "Exam"}, {"id": "performance", "label": "Performance task with rubric"}, {"id": "rubric", "label": "Rubric only (for an existing assignment)"}], "interactiveTypes": [{"id": "scenario", "label": "Branching scenario"}, {"id": "sort", "label": "Sort or categorize"}, {"id": "simulation", "label": "Simple simulation"}, {"id": "selfcheck", "label": "Self-check practice"}, {"id": "case", "label": "Case decision"}], "perspectives": [{"id": "practitioner", "label": "Practitioner", "sub": "Hands-on: how it is done in real work today"}, {"id": "researcher", "label": "Researcher", "sub": "Theory, evidence, and current research"}], "roles": [{"id": "sme", "label": "Subject matter expert", "required": true, "desc": "Develops or verifies the content.", "core": "Key concepts, terms, misconceptions, examples, sources", "tasks": [{"id": "scenarios", "label": "Workplace scenarios", "text": "Two or three realistic workplace situations where professionals use this content.", "persp": ["practitioner"]}, {"id": "tools", "label": "Tools and current practice", "text": "The tools, software, equipment, or methods professionals use for this today.", "persp": ["practitioner"]}, {"id": "mistakes", "label": "On-the-job mistakes", "text": "Common mistakes people make with this on the job, and how experts avoid them.", "persp": ["practitioner"]}, {"id": "careers", "label": "Career connections", "text": "Jobs, credentials, or licenses that use this content.", "persp": ["practitioner"]}, {"id": "theory", "label": "Key theories and models", "text": "The key theories or models behind this content, and who developed them.", "persp": ["researcher"]}, {"id": "studies", "label": "Landmark and recent studies", "text": "Landmark and recent studies, with what each found. Mark any citation you are unsure of [VERIFY].", "persp": ["researcher"]}, {"id": "debates", "label": "Open questions and debates", "text": "Open questions and current debates in the field.", "persp": ["researcher"]}, {"id": "reading", "label": "Reading list for going deeper", "text": "An annotated reading list of three to five sources for learners who want to go deeper.", "persp": ["researcher"]}, {"id": "glossary", "label": "Full glossary", "text": "A glossary of every key term, in plain language.", "persp": []}, {"id": "history", "label": "Brief history", "text": "A brief history of how this idea or practice developed.", "persp": []}]}, {"id": "id", "label": "Instructional designer", "required": true, "desc": "Designs how the content is taught and assessed.", "core": "Outcomes, alignment map, approach, timed sequence, visuals, assessment plan, UDL", "tasks": [{"id": "activities", "label": "Ready-to-run activities", "text": "Step-by-step instructions for each activity, ready for an instructor to run.", "persp": ["practitioner"]}, {"id": "contingency", "label": "Time contingency plan", "text": "What to cut if time runs short, and what to add if time remains.", "persp": ["practitioner"]}, {"id": "handout", "label": "Learner handout outline", "text": "An outline for a one-page learner handout or study guide.", "persp": ["practitioner"]}, {"id": "evidence", "label": "Evidence behind each choice", "text": "The learning-science principle or study behind each design choice. Mark any citation you are unsure of [VERIFY].", "persp": ["researcher"]}, {"id": "evaluate", "label": "Plan to measure what worked", "text": "A simple plan to check whether the lesson worked, such as a pre and post check and learner feedback questions.", "persp": ["researcher"]}, {"id": "sotl", "label": "Teaching research idea", "text": "One idea for turning this lesson into a scholarship of teaching and learning (SoTL) study, with a research question.", "persp": ["researcher"]}, {"id": "rubric", "label": "Rubric for the main product", "text": "An analytic rubric for the main thing learners produce.", "persp": []}]}, {"id": "graphic", "label": "Graphic designer", "required": false, "needs": ["slides", "interactive"], "desc": "Adds a visual design stage: colors, type, layout, and every image with alt text.", "core": "Palette with contrast ratios, fonts, layout, image list with alt text", "tasks": [{"id": "templates", "label": "Template specifications", "text": "Specifications for a slide master and a handout template.", "persp": ["practitioner"]}, {"id": "icons", "label": "Icon set", "text": "A consistent set of icons with names and meanings.", "persp": ["practitioner"]}, {"id": "infographic", "label": "Summary infographic", "text": "A plan for one infographic that summarizes the whole topic.", "persp": []}, {"id": "principles", "label": "Principle behind each visual", "text": "The multimedia-learning principle behind each visual choice (for example, signaling, coherence, or dual coding).", "persp": ["researcher"]}, {"id": "dataviz", "label": "Chart guidance", "text": "Data-visualization guidance for every chart: chart type, scale, labeling, and how to avoid misleading displays.", "persp": ["researcher"]}]}, {"id": "webdev", "label": "Web developer", "required": false, "needs": ["interactive"], "desc": "Builds the interactive activity.", "core": "A working, accessible, single-file interactive", "tasks": [{"id": "lms", "label": "LMS embedding steps", "text": "Steps to add the activity to an LMS page (Canvas, Blackboard, D2L Brightspace, or Moodle).", "persp": ["practitioner"]}, {"id": "testlist", "label": "Test checklist", "text": "A short checklist I can follow in a browser to test the activity, including keyboard-only use.", "persp": ["practitioner"]}, {"id": "alternative", "label": "Text-only alternative", "text": "A printable or text-only version of the activity for learners who cannot use the interactive.", "persp": ["practitioner"]}, {"id": "levels", "label": "Easier and harder versions", "text": "A setting or note for an easier and a harder version of the activity.", "persp": []}, {"id": "hci", "label": "Interaction-design rationale", "text": "A short explanation of the interaction-design choices and the usability or learning research behind them.", "persp": ["researcher"]}]}, {"id": "a11y", "label": "Accessibility / ADA specialist", "required": false, "desc": "Adds an accessibility audit of every material (WCAG 2.2 AA, ADA Title II, Section 504 and 508).", "core": "WCAG 2.2 AA audit table with fixes, statement to keep on file", "tasks": [{"id": "compliance", "label": "Compliance mapping", "text": "Map each issue to ADA Title II, Section 504, and Section 508, and rank issues by compliance risk.", "persp": ["practitioner"]}, {"id": "screenreader", "label": "Screen-reader walkthrough", "text": "A walkthrough of what a screen-reader user hears in each material.", "persp": ["practitioner"]}, {"id": "alttext", "label": "Alt text for every image", "text": "Final alt text for every image, ready to paste.", "persp": ["practitioner"]}, {"id": "barriers", "label": "Who each barrier affects", "text": "For each issue, which learners it affects and why.", "persp": ["researcher"]}, {"id": "udl", "label": "Beyond the minimum", "text": "Universal Design for Learning improvements that go beyond the compliance minimum.", "persp": ["researcher"]}, {"id": "effort", "label": "Effort estimates", "text": "An effort estimate (minutes or hours) for fixing each issue.", "persp": []}]}]};
+const ADAPTERS = {"lastVerified": "2026-11-30", "verificationNotes": ["ChatGPT custom GPT instructions: 8,000 characters (consistent across OpenAI community reports; no official help page found).", "Microsoft 365 Copilot declarative agent instructions: 8,000 characters (Microsoft Learn, declarative agent best practices).", "Gemini Gem instructions: no official limit found. Budget set conservatively at 4,000 characters.", "Claude Project instructions: no official limit found. Budget set at 8,000 characters to match the other platforms.", "Copilot chat per-message limit: no official figure found; reports range from 2,000 to 16,000 characters. Per-stage budget set conservatively at 4,000 characters, and longer stages are split."], "tools": [{"id": "claude", "label": "Claude", "stageBudget": 20000, "persistentBudget": 8000, "persistentName": "Claude Project", "persistentHowTo": "In Claude, create a Project, paste these instructions into the project instructions, and add any standing reference files (syllabus, style guide) to the project knowledge.", "features": {"upload": true, "canvas": true, "web": true, "images": false, "files": true}, "canvasName": "an artifact", "style": "Use clear headings and short lists. Use tables where the content is a comparison or a map."}, {"id": "chatgpt", "label": "ChatGPT", "stageBudget": 20000, "persistentBudget": 8000, "persistentName": "custom GPT", "persistentHowTo": "In ChatGPT, open GPTs, choose Create, then Configure. Paste these instructions into the Instructions box and upload any standing reference files under Knowledge.", "features": {"upload": true, "canvas": true, "web": true, "images": true, "files": true}, "canvasName": "Canvas", "style": "Use clear headings and short lists. Use tables where the content is a comparison or a map."}, {"id": "copilot365", "label": "Microsoft 365 Copilot (work or school)", "stageBudget": 4000, "persistentBudget": 8000, "persistentName": "Copilot agent", "persistentHowTo": "In Microsoft 365 Copilot, choose Create agent, open the Configure tab, paste these instructions into Instructions, and add standing reference files from OneDrive or SharePoint as knowledge.", "features": {"upload": true, "canvas": false, "web": true, "images": true, "files": false}, "canvasName": "", "style": "Keep each answer focused. Use headings and short lists. Write documents so they paste cleanly into Word.", "officeApps": true}, {"id": "copilotfree", "label": "Microsoft Copilot (free / personal)", "stageBudget": 4000, "persistentBudget": 0, "persistentName": "", "persistentHowTo": "", "features": {"upload": false, "canvas": false, "web": true, "images": true, "files": false}, "canvasName": "", "style": "Keep each answer focused. Use headings and short lists."}, {"id": "gemini", "label": "Google Gemini", "stageBudget": 20000, "persistentBudget": 4000, "persistentName": "Gem", "persistentHowTo": "In Gemini, open Gems, choose New Gem, paste these instructions into Instructions, and add any standing reference files under Knowledge.", "features": {"upload": true, "canvas": true, "web": true, "images": true, "files": false}, "canvasName": "Canvas", "style": "Use clear headings and short lists. Use tables where the content is a comparison or a map."}, {"id": "generic", "label": "Other AI tool", "stageBudget": 6000, "persistentBudget": 4000, "persistentName": "custom assistant", "persistentHowTo": "If your tool supports saved instructions (a custom assistant, persona, or system prompt), paste these instructions there.", "features": {"upload": false, "canvas": false, "web": false, "images": false, "files": false}, "canvasName": "", "style": "Use plain markdown: headings, short lists, and simple tables."}]};
+const FRAGMENTS = {"sectionLabels": {"role": "Role", "context": "Context", "task": "Task", "inputs": "Inputs", "constraints": "Constraints", "format": "Output format", "quality": "Quality criteria", "check": "Stop and check"}, "stages": [{"id": "setup", "title": "Setup", "facultyNote": "Paste this first, in a new conversation. Check that the AI restates your brief correctly before you go on.", "facultyCheck": "Is the restated brief accurate? Correct anything it got wrong before Stage 1."}, {"id": "sme", "title": "Subject matter expert", "facultyNote": "Paste in the same conversation.", "facultyCheck": "Is the content accurate, current, and the right scope for your learners? Check every item marked [VERIFY]. Answer its questions, then approve or correct."}, {"id": "id", "title": "Instructional designer", "facultyNote": "Paste in the same conversation after you approve the content.", "facultyCheck": "Do the outcomes say what you want learners to be able to do? Does the plan fit your time, room, and learners? Approve or ask for changes."}, {"id": "visual", "title": "Graphic designer", "facultyNote": "Paste in the same conversation after you approve the design.", "facultyCheck": "Do the colors, fonts, and image list suit your learners and institution? Approve or adjust before production."}, {"id": "produce", "title": "Production", "facultyNote": "Paste one production prompt at a time, in the same conversation.", "facultyCheck": "Read the draft as your learners would. Check facts, tone, and timing."}, {"id": "a11y", "title": "Accessibility specialist", "facultyNote": "Paste after all materials are produced.", "facultyCheck": "Apply the fixes. Then also run the built-in checker in Word or PowerPoint (Review, Check Accessibility) and your LMS accessibility checker."}, {"id": "review", "title": "Quality review", "facultyNote": "Paste after the materials are produced.", "facultyCheck": "Accept the fixes you agree with. You are the final reviewer: the material is yours once you approve it."}], "fragments": [{"id": "setup.role", "stage": "setup", "section": "role", "text": "You are my curriculum partner. We will build teaching materials together in stages. In each stage I will ask you to take a specific expert role.", "why": "Tells the AI the work is staged, so it does not jump ahead and produce everything at once."}, {"id": "setup.context", "stage": "setup", "section": "context", "text": "{brief}", "why": "The brief carries every choice you made in the builder. It is sent once, so later stages stay short."}, {"id": "setup.task", "stage": "setup", "section": "task", "text": "Read the brief. Do not create any materials yet. Restate the brief in five bullet points or fewer, then list anything unclear or missing that would change the materials.", "why": "A restatement lets you catch misunderstandings before they spread into every material."}, {"id": "setup.rules.accuracy", "stage": "setup", "section": "constraints", "text": "House rules for every stage: Do not invent facts, statistics, quotations, standard codes, or sources. If you are not certain, say so and mark the item [VERIFY].", "why": "AI tools can produce confident errors. The [VERIFY] marker makes uncertain claims easy to find."}, {"id": "setup.rules.plain", "stage": "setup", "section": "constraints", "text": "Write learner-facing text at a reading level of {reading}. Use plain language and define each technical term the first time it appears.", "why": "Reading level is one of the biggest barriers to learning. Defining terms on first use supports novices and English learners."}, {"id": "setup.rules.access", "stage": "setup", "section": "constraints", "text": "Everything must meet WCAG 2.2 AA accessibility: meaningful headings, alt text for every image, sufficient color contrast, no meaning carried by color alone, and descriptive link text.", "why": "Accessibility is required, not optional. Stating it once here applies it to every stage."}, {"id": "setup.rules.inclusive", "stage": "setup", "section": "constraints", "text": "Use inclusive, respectful examples that reflect a range of backgrounds. Avoid stereotypes.", "why": "Learners engage more when they see themselves in the examples."}, {"id": "setup.rules.privacy", "stage": "setup", "section": "constraints", "text": "Do not ask for, and do not include, any personal information about real students.", "why": "Protects student privacy (FERPA) when using commercial AI tools."}, {"id": "setup.rules.minors", "stage": "setup", "section": "constraints", "when": {"audienceGroup": ["K-12"]}, "text": "The learners are minors. All content, examples, links, and activities must be safe and age-appropriate.", "why": "Adds a safety requirement for K-12 audiences."}, {"id": "setup.format", "stage": "setup", "section": "format", "text": "{toolStyle}", "why": "Formatting is adjusted to what your AI tool displays well."}, {"id": "setup.check", "stage": "setup", "section": "check", "text": "Stop after the restatement and your questions. Wait for Stage 1.", "why": "Keeps the AI from producing materials before you confirm the brief."}, {"id": "sme.role", "stage": "sme", "section": "role", "text": "Act as a subject matter expert in {discipline} with current academic and practical knowledge of {topic}, and with experience teaching {learners}.", "why": "A specific expert role produces more accurate, deeper content than a general request."}, {"id": "sme.persp.practitioner", "stage": "sme", "section": "role", "when": {"smePerspective": ["practitioner"]}, "text": "Bring a practitioner's perspective: how this is done in real work today, the tools and examples professionals actually use, and common mistakes on the job.", "why": "A practitioner keeps content concrete and current with real practice."}, {"id": "sme.persp.researcher", "stage": "sme", "section": "role", "when": {"smePerspective": ["researcher"]}, "text": "Bring a researcher's perspective: the theory, the evidence base, current research and debates, and the limits of what is known. Prefer peer-reviewed sources.", "why": "A researcher grounds content in theory and evidence."}, {"id": "sme.context", "stage": "sme", "section": "context", "text": "Use the brief from the start of this conversation.", "why": "Refers back to the brief instead of repeating it."}, {"id": "sme.task.develop", "stage": "sme", "section": "task", "when": {"mode": ["develop"]}, "text": "Develop the content for this {scope}. Provide:\n1. Key concepts, ordered from foundational to advanced.\n2. Essential terms with plain-language definitions.\n3. Common misconceptions and how to address each one.\n4. Two or three real-world examples that matter to these learners.\n5. Recent developments an instructor should know about.\n6. What to leave out for this audience and time, and why.", "why": "Asks for the building blocks good teaching needs, especially misconceptions, which drive later feedback and assessment."}, {"id": "sme.task.expand", "stage": "sme", "section": "task", "when": {"mode": ["expand"]}, "text": "Use my {existing} as the backbone. Keep my structure, sequence, and voice. Expand it into full content:\n1. Key concepts for each part, from foundational to advanced.\n2. Essential terms with plain-language definitions.\n3. Common misconceptions and how to address each one.\n4. Two or three real-world examples that matter to these learners.\n5. Gaps: anything important for this audience that is missing from my {existing}.\n6. Anything outdated or inaccurate, with the correction.", "why": "Builds on your work instead of replacing it. You stay the author."}, {"id": "sme.task.verify", "stage": "sme", "section": "task", "when": {"mode": ["verify"]}, "text": "Review my {existing} as an expert reviewer. Do not rewrite anything yet.\n1. Give a findings table with columns: Location, Issue, Type (error, outdated, gap, misalignment, accessibility, bias), Suggested fix, Confidence (high, medium, low).\n2. List what is strong and should stay.\n3. List the three changes that would most improve learning.", "why": "Verification first means you decide what changes. The AI cannot quietly rewrite your materials."}, {"id": "sme.inputs.upload", "stage": "sme", "section": "inputs", "when": {"mode": ["expand", "verify"], "feature": ["upload"]}, "text": "My {existing} is attached. Base your work on the attached file.", "why": "Your tool can read attached files, so the AI works from your actual materials."}, {"id": "sme.inputs.paste", "stage": "sme", "section": "inputs", "when": {"mode": ["expand", "verify"], "noFeature": ["upload"]}, "text": "Here is my {existing}, pasted between the two lines of dashes.\n---\n[PASTE YOUR {EXISTING} HERE]\n---", "why": "Your tool cannot read attachments, so the prompt gives you a clear place to paste."}, {"id": "sme.inputs.outcomes", "stage": "sme", "section": "inputs", "has": ["outcomes"], "text": "My learning outcomes are:\n{outcomes}\nMake sure the content fully supports each outcome. Flag any outcome the content cannot support in the time available.", "why": "Ties the content to your outcomes from the start."}, {"id": "sme.inputs.nooutcomes", "stage": "sme", "section": "inputs", "lacks": ["outcomes"], "text": "I have not written learning outcomes yet. Propose three to five draft outcomes. The instructional designer will refine them in the next stage.", "why": "If you have no outcomes, the AI drafts them for you to approve."}, {"id": "sme.constraints.standards", "stage": "sme", "section": "constraints", "has": ["standards"], "text": "Align the content to {standards}. Cite a specific standard code only if you are certain it exists and says what you claim. Otherwise describe the alignment in words and mark it [VERIFY].", "why": "AI tools often invent standard codes. This guards against that."}, {"id": "sme.constraints.audience", "stage": "sme", "section": "constraints", "text": "About these learners: {audienceNotes}", "why": "Audience notes shape depth, examples, and safety."}, {"id": "sme.constraints.sources.web", "stage": "sme", "section": "constraints", "when": {"citations": [true]}, "feature": ["web"], "text": "Search the web for current, credible sources (peer-reviewed research, government agencies, professional bodies, established publishers). Recommend three to six. Give full citations in {citationStyle} with links. Never invent a source.", "why": "Your tool can search the web, so sources can be current and linked."}, {"id": "sme.constraints.sources.noweb", "stage": "sme", "section": "constraints", "when": {"citations": [true]}, "noFeature": ["web"], "text": "Recommend three to six credible sources you are confident exist (peer-reviewed research, government agencies, professional bodies, established publishers). Give full citations in {citationStyle}. Never invent a source. Mark every citation [VERIFY] so I check it.", "why": "Without web search, sources come from the AI's memory, so every one must be checked."}, {"id": "sme.quality", "stage": "sme", "section": "quality", "text": "Accurate, current, and at the right depth for {learners} in {seatTime}.", "why": "States the standard the content is judged against."}, {"id": "sme.check", "stage": "sme", "section": "check", "text": "End with up to three questions for me. Then stop and wait for my approval or corrections before Stage 2.", "why": "A checkpoint. Fixing content now is much cheaper than fixing it in every material later."}, {"id": "id.role", "stage": "id", "section": "role", "text": "Act as an expert instructional designer grounded in learning science: Bloom's revised taxonomy, backward design, Universal Design for Learning (UDL), cognitive load theory, retrieval practice, and Mayer's multimedia principles.", "why": "Names the evidence base, so recommendations rest on learning science rather than habit."}, {"id": "id.persp.practitioner", "stage": "id", "section": "role", "when": {"idPerspective": ["practitioner"]}, "text": "Take a practitioner's perspective: favor proven techniques an instructor can run tomorrow with ordinary resources.", "why": "Keeps the design practical for a real classroom."}, {"id": "id.persp.researcher", "stage": "id", "section": "role", "when": {"idPerspective": ["researcher"]}, "text": "Take a researcher's perspective: tie each recommendation to the learning-science principle or study behind it, and mark any citation you are unsure of [VERIFY].", "why": "Every design choice comes with its evidence."}, {"id": "id.context", "stage": "id", "section": "context", "text": "Use the brief and the content I approved in Stage 1. The materials I will ask for later are: {materials}. Design so each material has a clear job.", "why": "The design is built for the specific materials you selected."}, {"id": "id.task.outcomes.given", "stage": "id", "section": "task", "has": ["outcomes"], "text": "Outcomes: Refine my outcomes so each one is measurable and starts with a Bloom's verb. Keep my intent. Show each as original, revised, and Bloom's level. The highest level should be {bloom}.", "why": "Measurable outcomes are the anchor for every activity and assessment.", "list": true}, {"id": "id.task.outcomes.draft", "stage": "id", "section": "task", "lacks": ["outcomes"], "text": "Outcomes: Finalize three to five measurable outcomes, each starting with a Bloom's verb and tagged with its level. The highest level should be {bloom}.", "why": "Measurable outcomes are the anchor for every activity and assessment.", "list": true}, {"id": "id.task.map", "stage": "id", "section": "task", "text": "Alignment map: A table with columns Outcome, Bloom's level, Instruction, Practice, Feedback, Assessment. Every outcome needs all five. Practice and assessment must demand the same thinking as the outcome.", "why": "The alignment map is the single best check that teaching, practice, and assessment match.", "list": true}, {"id": "id.task.approach.recommend", "stage": "id", "section": "task", "when": {"approach": ["recommend"]}, "text": "Teaching approach: Recommend the most effective approach for this content, audience, and modality ({modality}). Explain why in two or three sentences, and name one alternative.", "why": "You asked the designer to choose. It must justify the choice.", "list": true}, {"id": "id.task.approach.chosen", "stage": "id", "section": "task", "notWhen": {"approach": ["recommend"]}, "text": "Teaching approach: Use {approach} for a {modality} setting. Explain how to apply it to this content. If you see a serious risk with this choice, say so briefly.", "why": "Respects your chosen approach while allowing an honest warning.", "list": true}, {"id": "id.task.sequence", "stage": "id", "section": "task", "text": "Sequence: A timed plan for {seatTime}. Learners must do something active at least every {segmentMax} minutes. Include an opening that activates prior knowledge, worked examples before independent practice, at least one retrieval moment, and a closing check for understanding.", "why": "Limits passive listening and builds in the moves research shows work: activation, worked examples, retrieval.", "list": true}, {"id": "id.task.visuals", "stage": "id", "section": "task", "text": "Visuals and interactives: Name where a diagram, image, worked example, or interactive would help most, what it should show, and why. An interactive must make learners decide or do something with visible consequences, not just click to reveal text.", "why": "Visuals are chosen for learning value, not decoration. Click-to-reveal is not practice.", "list": true}, {"id": "id.task.assess", "stage": "id", "section": "task", "text": "Assessment plan: Formative checks during the session, and the summative evidence for each outcome. Note the likely misconception each check targets.", "why": "Plans assessment before materials are built, the core of backward design.", "list": true}, {"id": "id.task.udl", "stage": "id", "section": "task", "text": "UDL: Concrete moves for engagement, representation, and action and expression. Include support for learners who struggle and a challenge for those who finish early.", "why": "Universal Design for Learning reaches more learners without separate versions.", "list": true}, {"id": "id.task.ell", "stage": "id", "section": "task", "when": {"ell": [true]}, "text": "English learners: Add specific supports such as visuals for key terms, sentence frames, and a glossary.", "why": "You indicated English learners in the class.", "list": true}, {"id": "id.task.accom", "stage": "id", "section": "task", "has": ["accommodations"], "text": "Accommodations: plan for {accommodations}. Show where each is addressed.", "why": "Plans accommodations into the design instead of adding them later.", "list": true}, {"id": "id.task.online", "stage": "id", "section": "task", "when": {"modality": ["online_async"]}, "text": "Modality (online, asynchronous): Write clear self-paced directions, estimated time for each activity, and a way for learners to interact with each other and with the instructor.", "why": "Asynchronous learners need structure and presence built into the design.", "list": true}, {"id": "id.task.hybrid", "stage": "id", "section": "task", "when": {"modality": ["hybrid", "hyflex"]}, "text": "Modality (hybrid or hyflex): Make every activity work for both in-room and remote learners, and say how.", "why": "Prevents remote learners from becoming spectators.", "list": true}, {"id": "id.constraints.audience", "stage": "id", "section": "constraints", "text": "About these learners: {audienceNotes}", "why": "Audience notes shape the design."}, {"id": "id.check", "stage": "id", "section": "check", "text": "Stop and wait for my approval before any materials are produced.", "why": "A checkpoint. A design change now costs nothing. After production it means rework."}, {"id": "produce.context", "stage": "produce", "section": "context", "text": "Use the brief, the content from Stage 1, and the design from Stage 2 that I approved. Follow the design. If you must depart from it, say where and why.", "why": "Keeps production faithful to what you approved."}, {"id": "produce.header", "stage": "produce", "section": "constraints", "has": ["institution"], "text": "Put this at the top: {institution}{courseSuffix}.", "why": "Labels the material with your institution."}, {"id": "produce.disclosure", "stage": "produce", "section": "constraints", "when": {"disclosure": [true]}, "text": "End with this line: \"Prepared with assistance from {toolLabel} and reviewed by the instructor.\"", "why": "Transparent AI-use disclosure, increasingly expected by institutions."}, {"id": "produce.tone", "stage": "produce", "section": "constraints", "text": "Tone: {tone}. Keep everything marked [VERIFY] visible so I can check it.", "why": "Sets the voice and keeps uncertain items findable."}, {"id": "produce.check", "stage": "produce", "section": "check", "text": "After the material, list: assumptions you made, every item marked [VERIFY], and what you would improve with more time. Then stop.", "why": "Makes the AI's guesses visible so you can review them."}, {"id": "produce.lesson.role", "stage": "produce", "material": "lesson", "section": "role", "text": "Act as an experienced instructor of {learners} and an instructional designer.", "why": "A practitioner role produces a plan that works in a real room."}, {"id": "produce.lesson.task", "stage": "produce", "material": "lesson", "section": "task", "text": "Write the lesson plan. Include:\n1. Title, audience, time ({seatTime}), modality, and outcomes.\n2. Materials and preparation checklist.\n3. A timed agenda table with columns Time, Segment, What the instructor does, What learners do, Outcome.\n4. Facilitator notes: key explanations, likely questions, and misconceptions with responses.\n5. Formative checks with expected answers.\n6. Differentiation: support, challenge, and English-learner moves.\n7. Closing and exit ticket.{homeworkItem}", "why": "The agenda table shows what learners do every minute, not just what the instructor covers."}, {"id": "produce.lesson.format.files", "stage": "produce", "material": "lesson", "section": "format", "feature": ["files"], "text": "Create it as a downloadable Word document (.docx) using real heading styles.", "why": "Your tool can create Word files directly."}, {"id": "produce.lesson.format.office", "stage": "produce", "material": "lesson", "section": "format", "noFeature": ["files"], "when": {"officeApps": [true]}, "text": "Format it so it pastes cleanly into Word: headings, numbered lists, and simple tables. I may also open Copilot in Word and ask it to draft from this plan.", "why": "Microsoft 365 Copilot works best when the result goes into Word."}, {"id": "produce.lesson.format.plain", "stage": "produce", "material": "lesson", "section": "format", "noFeature": ["files"], "notWhen": {"officeApps": [true]}, "text": "Format it with headings, numbered lists, and simple tables so I can paste it into a document.", "why": "Plain structure pastes cleanly into any word processor."}, {"id": "produce.slides.role", "stage": "produce", "material": "slides", "section": "role", "text": "Act as a presentation designer for education who applies Mayer's multimedia principles.", "why": "Multimedia principles (signaling, coherence, segmenting) make slides support learning instead of competing with the speaker."}, {"id": "produce.slides.task", "stage": "produce", "material": "slides", "section": "task", "text": "Create a deck of about {slideCount} slides. For each slide give:\n1. An action title: a full sentence stating the slide's point.\n2. No more than four short bullets, or a visual instead of bullets.\n3. A visual suggestion with alt text.{notesItem}\nInclude a title slide, an outcomes slide, a learner activity or question at least every six slides, and a closing summary with a check for understanding.", "why": "Action titles and short bullets keep slides readable. Built-in activities prevent a lecture-only deck."}, {"id": "produce.slides.format.files", "stage": "produce", "material": "slides", "section": "format", "feature": ["files"], "text": "Create it as a downloadable PowerPoint file (.pptx). Use real slide titles so the deck is accessible, and put alt text on every image.", "why": "Your tool can create PowerPoint files directly."}, {"id": "produce.slides.format.office", "stage": "produce", "material": "slides", "section": "format", "noFeature": ["files"], "when": {"officeApps": [true]}, "text": "Write the deck as a Word-ready outline: each slide title as Heading 1, bullets beneath it, and speaker notes labeled \"Notes:\". I will use Copilot in PowerPoint to create a presentation from this outline.", "why": "Copilot in PowerPoint can build a deck from a Word outline, which gives better results than chat alone."}, {"id": "produce.slides.format.canvas", "stage": "produce", "material": "slides", "section": "format", "noFeature": ["files"], "notWhen": {"officeApps": [true]}, "feature": ["canvas"], "text": "Write the deck in {canvasName} as a slide-by-slide outline. If {canvasName} can create a presentation I can export to Google Slides or PowerPoint, do that instead.", "why": "Uses your tool's document workspace for a long, editable result."}, {"id": "produce.slides.format.plain", "stage": "produce", "material": "slides", "section": "format", "noFeature": ["files", "canvas"], "notWhen": {"officeApps": [true]}, "text": "Give a slide-by-slide table with columns Slide, Title, Content, Visual and alt text, Notes, so I can build it in PowerPoint or Google Slides.", "why": "A table is the most reliable way to move slide content into any presentation tool."}, {"id": "produce.assessment.role", "stage": "produce", "material": "assessment", "section": "role", "text": "Act as an assessment specialist who writes valid, fair items aligned to outcomes and Bloom's levels.", "why": "Assessment writing is its own skill. The role brings item-writing rules with it."}, {"id": "produce.assessment.task.items", "stage": "produce", "material": "assessment", "section": "task", "notWhen": {"assessmentType": ["rubric", "performance"]}, "text": "Write a {assessmentType} of {itemCount} items using these formats: {itemFormats}.\n1. Map every item to one outcome and one Bloom's level. At least half the items must be at the Apply level or higher when the outcome requires it.\n2. Multiple-choice items: four options, one clearly best answer, distractors based on real misconceptions, no \"all of the above\" or \"none of the above\".\n3. Feedback for every option that explains why it is right or wrong, addressing the likely reasoning error.\n4. An answer key table with columns Item, Outcome, Bloom's level, Answer.", "why": "Misconception-based distractors and explanatory feedback turn a quiz into a learning tool."}, {"id": "produce.assessment.task.performance", "stage": "produce", "material": "assessment", "section": "task", "when": {"assessmentType": ["performance"]}, "text": "Write a performance task where learners produce something that shows the outcomes in a realistic situation.\n1. Task directions written to learners.\n2. Deliverables and time expected.\n3. An analytic rubric with three or four levels. Each criterion ties to an outcome. Descriptors must be observable, not vague words like \"good\" or \"adequate\".\n4. A short exemplar of strong work.", "why": "Performance tasks measure Apply and higher levels that multiple-choice items struggle to reach."}, {"id": "produce.assessment.task.rubric", "stage": "produce", "material": "assessment", "section": "task", "when": {"assessmentType": ["rubric"]}, "text": "Write an analytic rubric for my assignment. Use three or four performance levels. Each criterion ties to an outcome. Descriptors must be observable and distinct between levels. Add a points scheme and a short note to learners on how to use the rubric.", "why": "A clear rubric makes grading consistent and tells learners what quality looks like."}, {"id": "produce.assessment.inputs.rubric", "stage": "produce", "material": "assessment", "section": "inputs", "when": {"assessmentType": ["rubric"]}, "text": "My assignment directions are: [PASTE OR ATTACH YOUR ASSIGNMENT DIRECTIONS]", "why": "A rubric needs the assignment it grades."}, {"id": "produce.assessment.format", "stage": "produce", "material": "assessment", "section": "format", "text": "Give a learner version (no answers) and an instructor version (with key and feedback), clearly separated.", "why": "Two versions mean you can hand out the learner copy without editing."}, {"id": "produce.interactive.role", "stage": "produce", "material": "interactive", "section": "role", "text": "Act as a learning experience developer who builds accessible web interactives.", "why": "Combines design and build skills for a working activity.", "when": {"webdevOn": [false]}}, {"id": "produce.interactive.task", "stage": "produce", "material": "interactive", "section": "task", "text": "Build a {interactiveType} activity that takes about {interactiveMinutes} minutes and practices the outcomes from the design.\n1. Learners make decisions or do something, and see the consequences.\n2. Feedback explains why each choice is right or wrong, and learners can retry.\n3. A short debrief at the end connects the activity to real use.", "why": "Real practice with consequences and explanatory feedback is what makes an interactive worth building."}, {"id": "produce.interactive.constraints", "stage": "produce", "material": "interactive", "section": "constraints", "text": "Technical requirements: a single self-contained HTML file with no external libraries and no network calls; works fully by keyboard with a visible focus indicator; labels on every control; text contrast of at least 4.5:1; no meaning carried by color alone; respects reduced-motion settings; fits a laptop screen without scrolling; light background; collects no learner data.", "why": "A single file runs anywhere, including an LMS page. The accessibility items are the ones interactives most often fail."}, {"id": "produce.interactive.format.canvas", "stage": "produce", "material": "interactive", "section": "format", "feature": ["canvas"], "text": "Build it in {canvasName} so I can test it right away. Then tell me how to save it as an .html file.", "why": "Your tool can run the interactive so you can test it before saving."}, {"id": "produce.interactive.format.code", "stage": "produce", "material": "interactive", "section": "format", "noFeature": ["canvas"], "text": "Give the complete code in one code block, then explain in three steps how to save it as an .html file and open it in a browser. If the full activity is too long for one reply, build a simpler version that works and describe what a fuller version would add.", "why": "Your tool cannot preview code, so the prompt asks for a complete file and a working fallback."}, {"id": "review.role", "stage": "review", "section": "role", "text": "Act as a quality reviewer for teaching materials. Be candid. Your job is to find problems, not to praise.", "why": "A separate reviewer role makes the AI critique its own work more honestly."}, {"id": "review.context", "stage": "review", "section": "context", "text": "Review the material you just produced against the brief and the approved design.", "why": "Judges the material against what you approved."}, {"id": "review.task", "stage": "review", "section": "task", "text": "Check each item and give a table with columns Check, Result (pass or fix), Evidence, Fix:\n1. Accuracy: no invented facts or sources; every uncertain item marked [VERIFY].\n2. Alignment: every outcome is taught, practiced, and assessed at the right Bloom's level.\n3. Learners do the thinking: they decide, solve, or produce, not just read or click.\n4. Feedback explains why, not just right or wrong.\n5. Load: one main idea at a time, terms defined, worked examples before independent practice.\n6. {reviewAccess}\n7. Reading level matches {reading}.\n8. Inclusive examples, no stereotypes.\n9. Fits the time available ({seatTime}).\nThen give corrected versions of only the parts marked fix.", "why": "A built-in checklist drawn from instructional-design and accessibility standards. It catches the most common AI weaknesses."}, {"id": "review.check", "stage": "review", "section": "check", "text": "End with the three most important things I should check myself before using this material.", "why": "Keeps you as the final reviewer, which is where responsibility belongs."}, {"id": "visual.role", "stage": "visual", "section": "role", "text": "Act as a graphic designer who specializes in accessible educational materials.", "why": "A design role brings visual consistency and accessibility together."}, {"id": "graphic.persp.practitioner", "stage": "visual", "section": "role", "when": {"graphicPerspective": ["practitioner"]}, "text": "Take a practitioner's perspective: produce specifications a non-designer can apply directly in PowerPoint, Word, or a web page.", "why": "Gives faculty specifications they can apply without design software."}, {"id": "graphic.persp.researcher", "stage": "visual", "section": "role", "when": {"graphicPerspective": ["researcher"]}, "text": "Take a researcher's perspective: apply Mayer's multimedia principles, dual coding, signaling, and evidence on visual cognition and data visualization. Name the principle behind each choice.", "why": "Visual choices backed by research on how people learn from images."}, {"id": "visual.context", "stage": "visual", "section": "context", "text": "Use the brief and the approved design. The materials that need visuals are: {visualMaterials}.", "why": "Visual design is limited to the materials that need it."}, {"id": "visual.task", "stage": "visual", "section": "task", "text": "Create a visual design brief:\n1. Color palette: four to six colors with hex codes. Give the contrast ratio of each text and background pair, at least 4.5:1 for normal text. Never rely on color alone for meaning.\n2. Typography: at most two font families that are widely available, with sizes for titles, headings, and body text.\n3. Layout: a simple grid for slides, handouts, or screens, with generous white space and one main idea per slide or screen.\n4. Image list: every diagram, image, chart, or icon the design calls for, with its purpose, a description of what it shows, and alt text.\n5. Charts: chart type, labels, and how to keep them readable without color.", "why": "A visual brief makes every material look consistent and keeps contrast and alt text built in."}, {"id": "visual.images.gen", "stage": "visual", "section": "task", "feature": ["images"], "text": "6. For each image in the list, write a prompt I can use to generate it with {toolLabel}. Avoid text inside images, because it cannot be read by screen readers.", "why": "Your tool can create images, so you get ready-to-use image prompts."}, {"id": "visual.images.find", "stage": "visual", "section": "task", "noFeature": ["images"], "text": "6. For each image in the list, describe how I could create it simply (for example, with shapes in PowerPoint) or what to search for in openly licensed image collections. Avoid text inside images.", "why": "Your tool cannot create images, so you get build or search directions."}, {"id": "visual.check", "stage": "visual", "section": "check", "text": "Stop and wait for my approval before production. Production will follow this visual brief.", "why": "A checkpoint before visuals are applied to every material."}, {"id": "produce.visual", "stage": "produce", "section": "constraints", "when": {"graphicOn": [true]}, "materialIn": ["slides", "interactive"], "text": "Apply the visual design brief I approved.", "why": "Production follows the approved visual brief."}, {"id": "a11y.role", "stage": "a11y", "section": "role", "text": "Act as a digital accessibility specialist with expertise in WCAG 2.2, the ADA, and Section 508.", "why": "A dedicated specialist catches issues a general reviewer misses."}, {"id": "a11y.persp.practitioner", "stage": "a11y", "section": "role", "when": {"a11yPerspective": ["practitioner"]}, "text": "Take a practitioner's perspective: check each item hands-on and give the exact fix, such as the alt text to use or the heading to change.", "why": "Fixes you can apply immediately."}, {"id": "a11y.persp.researcher", "stage": "a11y", "section": "role", "when": {"a11yPerspective": ["researcher"]}, "text": "Take a researcher's perspective: apply Universal Design and accessibility research, and explain which learners each barrier affects and how.", "why": "Explains who each barrier affects, which builds lasting skill."}, {"id": "a11y.context", "stage": "a11y", "section": "context", "text": "Audit every material you produced in this conversation: {materials}.", "why": "One audit covers all materials."}, {"id": "a11y.task", "stage": "a11y", "section": "task", "text": "Audit against WCAG 2.2 AA, which also meets WCAG 2.1 AA. Give a table with columns Material, Issue, WCAG success criterion, Who is affected, Fix, Priority (high, medium, low). Check at least:\n1. Structure: real headings in order, lists, table header rows, logical reading order.\n2. Images: meaningful alt text, decorative images marked decorative, no text inside images.\n3. Color and contrast: 4.5:1 for normal text, 3:1 for large text and interface parts, no meaning by color alone.\n4. Language: plain language, defined terms, descriptive link text.\n5. Media: captions and transcripts for any audio or video.{a11yMaterialChecks}\nThen give corrected versions of every part with a high or medium issue.", "why": "A criterion-by-criterion audit with fixes, the format accessibility offices use."}, {"id": "a11y.check", "stage": "a11y", "section": "check", "text": "End with a short statement I can keep on file: what was checked, what was fixed, and what still needs a human check. Then stop.", "why": "Gives you documentation of your accessibility review."}, {"id": "produce.interactive.role.dev", "stage": "produce", "material": "interactive", "section": "role", "when": {"webdevOn": [true]}, "text": "Act as a front-end web developer who builds accessible learning interactives.", "why": "The web developer on your team builds the interactive."}, {"id": "webdev.persp.practitioner", "stage": "produce", "section": "role", "when": {"webdevPerspective": ["practitioner"], "webdevOn": [true]}, "text": "Take a practitioner's perspective: clean, readable, working code that runs as-is, tested mentally against each requirement before you reply.", "why": "Prioritizes code that works the first time.", "material": "interactive"}, {"id": "webdev.persp.researcher", "stage": "produce", "section": "role", "when": {"webdevPerspective": ["researcher"], "webdevOn": [true]}, "text": "Take a human-computer interaction researcher's perspective: apply evidence on interaction design, feedback timing, and learning with interactive media. Explain the design choices briefly.", "why": "Interaction choices backed by usability and learning research.", "material": "interactive"}], "persistent": {"intro": "You help {instructorRef} create high-quality teaching materials. Work in stages and stop after each one for approval.", "why": "Persistent instructions turn your settings into a reusable assistant. You set it up once and then just name a topic."}};
+</script>
+<script>
+/* Faculty Prompt Builder: prompt assembly.
+ * Pure function: (state, options, adapters, fragments) -> prompt pack.
+ * Runs in the browser (window.PromptAssembler) and in Node (module.exports).
+ */
+(function (root) {
+  'use strict';
+
+  const SECTION_ORDER = ['role', 'context', 'task', 'inputs', 'constraints', 'format', 'quality', 'check'];
+
+  function byId(list, id) { return (list || []).find(x => x.id === id) || null; }
+  function blank(v) { return v === undefined || v === null || (typeof v === 'string' && v.trim() === ''); }
+
+  function defaultState() {
+    return {
+      version: 1,
+      institution: '', course: '',
+      audience: 'cc_transfer',
+      learner: { prior: 'some', classSize: '', ell: false, accommodations: '' },
+      discipline: '', topic: '', scope: 'lesson', seatTime: '75 minutes',
+      existing: 'none',
+      outcomes: '', bloom: 'apply', standards: '',
+      materials: {
+        lesson: { on: true, homework: true },
+        slides: { on: false, slideCount: 15, notes: true },
+        assessment: { on: false, type: 'quiz', itemCount: 10, formats: 'multiple choice and short answer' },
+        interactive: { on: false, type: 'scenario', minutes: 10 }
+      },
+      team: {
+        sme: { on: true, perspective: 'practitioner' },
+        id: { on: true, perspective: 'practitioner' },
+        graphic: { on: true, perspective: 'practitioner' },
+        webdev: { on: true, perspective: 'practitioner' },
+        a11y: { on: true, perspective: 'practitioner' }
+      },
+      approach: 'recommend', modality: 'in_person',
+      tool: 'claude', features: null,
+      quality: { readingLevel: '', citations: true, citationStyle: 'APA 7', disclosure: true, tone: 'warm, plain, and professional' },
+      packMode: 'full'
+    };
+  }
+
+  // Build the derived context used by conditions and placeholders.
+  function derive(state, options, adapters) {
+    const aud = byId(options.audiences, state.audience) || options.audiences[0];
+    const tool = byId(adapters.tools, state.tool) || adapters.tools[0];
+    const features = Object.assign({}, tool.features, state.features || {});
+    const existing = byId(options.existing, state.existing) || options.existing[0];
+    const scope = byId(options.scopes, state.scope) || options.scopes[0];
+    const approach = byId(options.approaches, state.approach) || options.approaches[0];
+    const modality = byId(options.modalities, state.modality) || options.modalities[0];
+    const bloom = byId(options.bloom, state.bloom) || options.bloom[2];
+    const mats = state.materials || {};
+    const selected = options.materials.filter(m => mats[m.id] && mats[m.id].on);
+    const q = state.quality || {};
+    const a = mats.assessment || {};
+    const it = mats.interactive || {};
+    const learner = state.learner || {};
+    const priorLabel = { none: 'little or no prior knowledge', some: 'some prior knowledge', strong: 'strong prior knowledge' }[learner.prior] || '';
+
+    const ctx = {
+      institution: (state.institution || '').trim(),
+      course: (state.course || '').trim(),
+      courseSuffix: blank(state.course) ? '' : ', ' + state.course.trim(),
+      instructorRef: blank(state.institution) ? 'a faculty member' : 'a faculty member at ' + state.institution.trim(),
+      audience: aud.label, learners: aud.learners || aud.label, audienceGroup: aud.group, audienceNotes: aud.notes,
+      reading: blank(q.readingLevel) ? aud.reading : q.readingLevel.trim(),
+      segmentMax: aud.segmentMax,
+      discipline: blank(state.discipline) ? 'the discipline' : state.discipline.trim(),
+      topic: blank(state.topic) ? 'the topic' : state.topic.trim(),
+      scope: scope.label.toLowerCase(),
+      seatTime: blank(state.seatTime) ? 'the time available' : state.seatTime.trim(),
+      existing: existing.noun || existing.label.toLowerCase(), EXISTING: (existing.noun || existing.label).toUpperCase(),
+      existingLabel: existing.label.toLowerCase(),
+      mode: existing.mode,
+      outcomes: (state.outcomes || '').trim(),
+      bloom: bloom.label,
+      standards: (state.standards || '').trim(),
+      approach: approach.id === 'recommend' ? 'recommend' : approach.label.toLowerCase(),
+      approachId: approach.id,
+      modality: modality.label.toLowerCase(), modalityId: modality.id,
+      materials: selected.map(m => m.label.toLowerCase()).join(', ') || 'none selected',
+      accommodations: (learner.accommodations || '').trim(),
+      ell: !!learner.ell,
+      citations: !!q.citations, citationStyle: q.citationStyle || 'APA 7',
+      disclosure: !!q.disclosure,
+      tone: blank(q.tone) ? 'warm, plain, and professional' : q.tone.trim(),
+      toolLabel: tool.label, toolStyle: tool.style, canvasName: tool.canvasName || 'a document',
+      officeApps: !!tool.officeApps,
+      slideCount: (mats.slides && mats.slides.slideCount) || 15,
+      notesItem: (mats.slides && mats.slides.notes) ? '\n4. Speaker notes of 50 to 120 words.' : '',
+      homeworkItem: (mats.lesson && mats.lesson.homework) ? '\n8. Homework or follow-up practice.' : '',
+      assessmentType: (byId(options.assessmentTypes, a.type) || options.assessmentTypes[0]).label.toLowerCase(),
+      assessmentTypeId: a.type || 'quiz',
+      itemCount: a.itemCount || 10,
+      itemFormats: a.formats || 'multiple choice and short answer',
+      interactiveType: (byId(options.interactiveTypes, it.type) || options.interactiveTypes[0]).label.toLowerCase(),
+      interactiveMinutes: it.minutes || 10,
+      learnerProfile: [priorLabel, blank(learner.classSize) ? '' : 'class size ' + learner.classSize, learner.ell ? 'includes English learners' : ''].filter(Boolean).join('; ')
+    };
+    // Development team: required roles are always on; optional roles join only when they have work.
+    const team = state.team || {};
+    const persp = r => { const v = team[r] && team[r].perspective; return byId(options.perspectives, v) ? v : options.perspectives[0].id; };
+    const on = r => { const role = byId(options.roles, r); return !!(role && (role.required || (team[r] && team[r].on))); };
+    const has = id => selected.some(m => m.id === id);
+    ['sme', 'id', 'graphic', 'webdev', 'a11y'].forEach(r => { ctx[r + 'Perspective'] = persp(r); });
+    // Extra tasks: an explicit list from the faculty member, or the defaults for the chosen perspective.
+    ctx.extras = {};
+    options.roles.forEach(r => {
+      const chosen = team[r.id] && Array.isArray(team[r.id].extras) ? team[r.id].extras : null;
+      ctx.extras[r.id] = (r.tasks || []).filter(t => chosen ? chosen.indexOf(t.id) !== -1 : t.persp.indexOf(persp(r.id)) !== -1);
+    });
+    ctx.graphicOn = on('graphic') && (has('slides') || has('interactive'));
+    ctx.webdevOn = on('webdev') && has('interactive');
+    ctx.a11yOn = on('a11y');
+    ctx.graphicTeam = on('graphic');
+    ctx.webdevTeam = on('webdev');
+    ctx.visualMaterials = selected.filter(m => m.id === 'slides' || m.id === 'interactive').map(m => m.label.toLowerCase()).join(' and ');
+    const a11yItems = {
+      lesson: 'Lesson plan and handouts: accessible document structure, and an alternative for any activity that depends on sight, hearing, or movement.',
+      slides: 'Slides: a unique title on every slide, correct reading order, and text large enough to read when projected.',
+      assessment: 'Assessment: time limits can be extended, directions do not depend on color or position, and items work with a screen reader.',
+      interactive: 'Interactive: full keyboard use, visible focus, a label on every control, changes announced to screen readers, reduced motion respected, and no time pressure.'
+    };
+    ctx.a11yMaterialChecks = selected.map((m, i) => '\n' + (6 + i) + '. ' + a11yItems[m.id]).join('');
+    ctx.reviewAccess = ctx.a11yOn
+      ? "Accessibility: the accessibility specialist's fixes were applied."
+      : 'Accessibility (WCAG 2.2 AA): headings, alt text, contrast, plain language, keyboard use for interactives.';
+    const pl = id => (byId(options.perspectives, persp(id)) || {}).label || '';
+    ctx.teamLine = options.roles.filter(r => r.required || (r.id === 'graphic' ? ctx.graphicOn : r.id === 'webdev' ? ctx.webdevOn : ctx.a11yOn))
+      .map(r => r.label.toLowerCase() + ' (' + pl(r.id).toLowerCase() + ')').join(', ');
+    ctx.roleLabels = {}; options.roles.forEach(r => { ctx.roleLabels[r.id] = r.label.toLowerCase(); });
+    ctx.brief = buildBrief(ctx, state, tool);
+    return { ctx, tool, features, selected };
+  }
+
+  function buildBrief(ctx, state, tool) {
+    const lines = [];
+    const add = (k, v) => { if (!blank(v)) lines.push('- ' + k + ': ' + v); };
+    add('Institution', ctx.institution);
+    add('Course', ctx.course);
+    add('Audience', ctx.audience);
+    add('Learners', ctx.learnerProfile);
+    add('Accommodations to plan for', ctx.accommodations);
+    add('Discipline', blank(state.discipline) ? '' : ctx.discipline);
+    add('Topic', blank(state.topic) ? '' : ctx.topic);
+    add('Scope', ctx.scope + ', ' + ctx.seatTime);
+    add('Modality', ctx.modality);
+    add('Existing materials', ctx.existingLabel);
+    lines.push('- Learning outcomes: ' + (blank(ctx.outcomes) ? 'not written yet (to be drafted)' : 'provided (see Stage 1)'));
+    add("Highest Bloom's level", ctx.bloom);
+    add('Standards', ctx.standards);
+    add('Teaching approach', ctx.approachId === 'recommend' ? 'instructional designer to recommend' : ctx.approach);
+    add('Materials to produce', ctx.materials);
+    add('Team (perspective)', ctx.teamLine);
+    add('Reading level', ctx.reading);
+    add('Tone', ctx.tone);
+    if (ctx.citations) add('Citation style', ctx.citationStyle);
+    return 'Brief:\n' + lines.join('\n');
+  }
+
+  function matchList(value, list) { return list.indexOf(value) !== -1; }
+
+  function condValue(key, d) {
+    const c = d.ctx;
+    switch (key) {
+      case 'audienceGroup': return c.audienceGroup;
+      case 'mode': return c.mode;
+      case 'approach': return c.approachId;
+      case 'modality': return c.modalityId;
+      case 'assessmentType': return c.assessmentTypeId;
+      default: return c[key];
+    }
+  }
+
+  function applies(f, d, material) {
+    if (f.material && f.material !== material) return false;
+    if (f.materialIn && f.materialIn.indexOf(material) === -1) return false;
+    const when = f.when || {};
+    for (const k of Object.keys(when)) {
+      if (k === 'feature') { if (!when.feature.every(x => d.features[x])) return false; continue; }
+      if (k === 'noFeature') { if (!when.noFeature.every(x => !d.features[x])) return false; continue; }
+      if (!matchList(condValue(k, d), when[k])) return false;
+    }
+    const notWhen = f.notWhen || {};
+    for (const k of Object.keys(notWhen)) if (matchList(condValue(k, d), notWhen[k])) return false;
+    if (f.feature && !f.feature.every(x => d.features[x])) return false;
+    if (f.noFeature && !f.noFeature.every(x => !d.features[x])) return false;
+    if (f.has && !f.has.every(k => !blank(d.ctx[k]))) return false;
+    if (f.lacks && !f.lacks.every(k => blank(d.ctx[k]))) return false;
+    return true;
+  }
+
+  function fill(text, ctx) {
+    return text.replace(/\{([A-Za-z0-9]+)\}/g, (m, k) => (k in ctx ? String(ctx[k]) : m));
+  }
+
+  // Collect fragments for one stage (and optionally one material) into ordered sections.
+  function collect(lib, d, stage, material) {
+    const sections = {};
+    lib.fragments.forEach(f => {
+      if (f.stage !== stage) return;
+      if (stage === 'produce' && f.material && f.material !== material) return;
+      if (!applies(f, d, material)) return;
+      (sections[f.section] = sections[f.section] || []).push({ id: f.id, text: fill(f.text, d.ctx), why: f.why, list: !!f.list });
+    });
+    const role = { sme: 'sme', id: 'id', visual: 'graphic', a11y: 'a11y' }[stage] || (stage === 'produce' && material === 'interactive' && d.ctx.webdevOn ? 'webdev' : null);
+    const extra = role ? d.ctx.extras[role] : [];
+    if (extra && extra.length && sections.task) {
+      sections.task.push({ id: 'extras.' + role, text: 'Also include:\n' + extra.map(t => '- ' + t.text).join('\n'), why: 'Extra tasks you selected for this expert in the Development team step.', list: false });
+    }
+    return sections;
+  }
+
+  function render(sections, lib, opts) {
+    const skip = (opts && opts.skip) || [];
+    const out = [];
+    SECTION_ORDER.forEach(s => {
+      if (skip.indexOf(s) !== -1 || !sections[s] || !sections[s].length) return;
+      let n = 0;
+      out.push('## ' + lib.sectionLabels[s] + '\n' + sections[s].map(x => x.list ? (++n) + '. ' + x.text : x.text).join('\n'));
+    });
+    return out.join('\n\n');
+  }
+
+  // Split a prompt at section boundaries when it exceeds the tool's per-message budget.
+  function split(text, budget) {
+    if (!budget || text.length <= budget) return [text];
+    const room = budget - 220; // room for part headers
+    const blocks = [];
+    // Prefer section breaks, then sub-headings, then lines, so no block exceeds the room.
+    text.split(/\n\n(?=#{2,4} )/).forEach(b => {
+      if (b.length <= room) { blocks.push(b); return; }
+      let cur = '';
+      b.split('\n').forEach(line => {
+        if (cur && cur.length + line.length + 1 > room) { blocks.push(cur); cur = line; }
+        else cur = cur ? cur + '\n' + line : line;
+      });
+      if (cur) blocks.push(cur);
+    });
+    const parts = [];
+    let cur = '';
+    blocks.forEach(b => {
+      if (cur && (cur.length + b.length + 2) > room) { parts.push(cur); cur = b; }
+      else cur = cur ? cur + '\n\n' + b : b;
+    });
+    if (cur) parts.push(cur);
+    const n = parts.length;
+    if (n === 1) return parts;
+    return parts.map((p, i) => i < n - 1
+      ? 'This is part ' + (i + 1) + ' of ' + n + ' of one prompt. Read it, reply only "Ready for part ' + (i + 2) + '", and wait.\n\n' + p
+      : 'This is part ' + n + ' of ' + n + '. Now follow all parts together.\n\n' + p);
+  }
+
+  function stageMeta(lib, id) { return lib.stages.find(s => s.id === id); }
+
+  function assemble(state, options, adapters, lib) {
+    const d = derive(state, options, adapters);
+    const budget = d.tool.stageBudget;
+    const stages = [];
+    const push = (id, title, sections, meta, extraNote) => {
+      const text = render(sections, lib);
+      stages.push({
+        id, title, text, sections,
+        parts: split(text, budget), chars: text.length,
+        facultyNote: [meta.facultyNote, extraNote].filter(Boolean).join(' '),
+        facultyCheck: meta.facultyCheck
+      });
+    };
+
+    const attachNote = d.ctx.mode === 'develop' ? '' :
+      (d.features.upload ? 'Attach your ' + d.ctx.existing + ' to this message.' : 'Paste your ' + d.ctx.existing + ' where the prompt shows [PASTE ...].');
+
+    if (state.packMode === 'quick') {
+      const parts = [];
+      const setup = collect(lib, d, 'setup');
+      parts.push(render(setup, lib, { skip: ['task', 'check'] }));
+      parts.push('## Task\nWork through these steps in order in one reply, without stopping between them.');
+      const step = (title, secs) => parts.push('### ' + title + '\n' + render(secs, lib, { skip: ['context', 'check', 'role'] }).replace(/^## /gm, '#### '));
+      step('Step 1: Content (as a subject matter expert in ' + d.ctx.discipline + ')', collect(lib, d, 'sme'));
+      step('Step 2: Design (as an instructional designer)', collect(lib, d, 'id'));
+      let n = 3;
+      if (d.ctx.graphicOn) step('Step ' + (n++) + ': Visual design (as a graphic designer)', collect(lib, d, 'visual'));
+      d.selected.forEach(m => step('Step ' + (n++) + ': ' + m.label, collect(lib, d, 'produce', m.id)));
+      if (d.ctx.a11yOn) step('Step ' + (n++) + ': Accessibility audit (as an accessibility specialist)', collect(lib, d, 'a11y'));
+      const review = collect(lib, d, 'review');
+      parts.push('## Before you reply\nCheck your work against this list and fix problems before giving me the result:\n' + review.task[0].text.split('\n').slice(1, 10).join('\n'));
+      parts.push('## Stop and check\nAfter the materials, list every item marked [VERIFY] and any assumptions you made.');
+      const text = parts.join('\n\n');
+      stages.push({ id: 'quick', title: 'Quick prompt', text, sections: {}, parts: split(text, budget), chars: text.length,
+        facultyNote: ['Paste this into a new conversation.', attachNote].filter(Boolean).join(' '),
+        facultyCheck: 'Quick mode skips the checkpoints, so review the whole result carefully, especially every [VERIFY] item.' });
+    } else {
+      push('setup', 'Stage 0: Setup', collect(lib, d, 'setup'), stageMeta(lib, 'setup'));
+      push('sme', 'Stage 1: Subject matter expert', collect(lib, d, 'sme'), stageMeta(lib, 'sme'), attachNote);
+      push('id', 'Stage 2: Instructional designer', collect(lib, d, 'id'), stageMeta(lib, 'id'));
+      if (d.ctx.graphicOn) push('visual', 'Stage 2b: Graphic designer', collect(lib, d, 'visual'), stageMeta(lib, 'visual'));
+      d.selected.forEach((m, i) => {
+        let note = '';
+        if (m.id === 'interactive' && !d.features.canvas) note = d.tool.label + ' cannot preview interactives, so expect code to save and open yourself. For a stronger interactive, consider running this stage in a tool with a live preview.';
+        push('produce-' + m.id, 'Stage 3' + String.fromCharCode(97 + i) + ': ' + m.label, collect(lib, d, 'produce', m.id), stageMeta(lib, 'produce'), note);
+      });
+      if (d.ctx.a11yOn) push('a11y', 'Stage 4a: Accessibility specialist', collect(lib, d, 'a11y'), stageMeta(lib, 'a11y'));
+      push('review', d.ctx.a11yOn ? 'Stage 4b: Quality review' : 'Stage 4: Quality review', collect(lib, d, 'review'), stageMeta(lib, 'review'));
+    }
+
+    return { stages, persistent: persistent(d, lib), tool: d.tool, ctx: d.ctx, lastVerified: adapters.lastVerified };
+  }
+
+  // Reusable instructions for a custom GPT, Gem, Claude Project, or Copilot agent.
+  function persistent(d, lib) {
+    const t = d.tool;
+    if (!t.persistentBudget) return { available: false, text: '', chars: 0, note: t.label + ' does not support saved custom instructions. Use the prompt pack instead.' };
+    const c = d.ctx;
+    const setup = collect(lib, d, 'setup');
+    const fullRules = (setup.constraints || []).map(x => '- ' + x.text.replace(/^House rules for every stage: /, '')).join('\n');
+    const shortRules = ['- Never invent facts, statistics, quotations, standard codes, or sources; mark anything uncertain [VERIFY].',
+      '- Learner-facing text at ' + c.reading + ' reading level; plain language; define terms on first use.',
+      '- Meet WCAG 2.2 AA in everything. Use inclusive examples. Never include personal information about students.',
+      c.audienceGroup === 'K-12' ? '- Learners are minors: all content must be safe and age-appropriate.' : ''].filter(Boolean).join('\n');
+    const also = r => (c.extras[r] && c.extras[r].length) ? ' Also include: ' + c.extras[r].map(x => x.label.toLowerCase()).join(', ') + '.' : '';
+    // Build at increasing levels of compactness until it fits the platform's instruction limit.
+    const build = level => {
+      const ex = level < 3 ? also : () => '';
+      const defaults = [
+        c.institution ? 'Institution: ' + c.institution : '',
+        'Default audience: ' + c.audience + '.' + (level < 1 ? ' ' + c.audienceNotes : ''),
+        'Reading level for learner-facing text: ' + c.reading + '.',
+        c.standards ? 'Standards to align to: ' + c.standards + '. Never invent standard codes; mark uncertain ones [VERIFY].' : '',
+        'Tone: ' + c.tone + '.',
+        c.citations ? 'Cite credible sources in ' + c.citationStyle + '. Never invent sources.' : '',
+        c.disclosure ? 'End each finished material with: "Prepared with assistance from ' + t.label + ' and reviewed by the instructor."' : ''
+      ].filter(Boolean).join('\n');
+      return [
+        fill(lib.persistent.intro, c),
+        '## Defaults (the instructor may override any of these)\n' + defaults,
+        '## Rules\n' + (level < 2 ? fullRules : shortRules),
+        '## Workflow\nWhen the instructor names a topic, first ask for anything missing: topic, time available, existing materials, outcomes, and which materials to produce. Then work in stages and stop for approval after each:\n' +
+        [
+          'Content: as a subject matter expert (' + c.smePerspective + ' perspective), give key concepts, terms, misconceptions, examples, and sources. If the instructor shares materials, review them first in a findings table instead of rewriting.' + ex('sme'),
+          "Design: as an instructional designer (" + c.idPerspective + " perspective), give measurable outcomes with Bloom's levels, an alignment map (outcome, instruction, practice, feedback, assessment), a recommended approach with reasons, a timed sequence with learner activity at least every " + c.segmentMax + ' minutes, visuals and interactives that require real decisions, and UDL supports.' + ex('id'),
+          c.graphicTeam ? 'Visual design (for slides and interactives): as a graphic designer (' + c.graphicPerspective + ' perspective), give a palette with hex codes and contrast ratios, fonts, layout, and every image with purpose and alt text.' + ex('graphic') : '',
+          'Production: build only the material requested, following the approved design.' + (c.webdevTeam ? ' Build interactives as a web developer (' + c.webdevPerspective + ' perspective): one self-contained, keyboard-accessible HTML file.' + ex('webdev') : '') + ' Give feedback that explains why. List assumptions and [VERIFY] items at the end.',
+          c.a11yOn ? 'Accessibility: as an accessibility specialist (' + c.a11yPerspective + ' perspective), audit each material against WCAG 2.2 AA with criterion, who is affected, fix, and priority, then correct high and medium issues.' + ex('a11y') : '',
+          'Review: check the material for accuracy, alignment, learner activity, feedback quality, cognitive load, accessibility, reading level, inclusive examples, and timing. Fix what fails.'
+        ].filter(Boolean).map((x, i) => (i + 1) + '. ' + x).join('\n'),
+        '## Format\n' + c.toolStyle
+      ].join('\n\n');
+    };
+    let level = 0, text = build(0);
+    while (text.length > t.persistentBudget && level < 3) text = build(++level);
+    const trimmed = level === 0 ? '' : level === 3 ? 'Shortened to fit the ' + t.persistentName + ' limit; extra tasks are left out, so ask for them in your chat.' : 'Shortened to fit the ' + t.persistentName + ' limit.';
+    return { available: true, text, chars: text.length, budget: t.persistentBudget, fits: text.length <= t.persistentBudget, trimmed, name: t.persistentName, howTo: t.persistentHowTo };
+  }
+
+  function packToMarkdown(pack, state) {
+    const out = ['# Prompt pack: ' + (state.topic || 'untitled'), '',
+      'AI tool: ' + pack.tool.label + '. Tool details last verified ' + pack.lastVerified + '.', ''];
+    pack.stages.forEach(s => {
+      out.push('# ' + s.title, '', '**Before you paste:** ' + s.facultyNote, '');
+      s.parts.forEach((p, i) => {
+        if (s.parts.length > 1) out.push('**Message ' + (i + 1) + ' of ' + s.parts.length + '**', '');
+        out.push('```text', p, '```', '');
+      });
+      out.push('**Checkpoint:** ' + s.facultyCheck, '');
+    });
+    if (pack.persistent.available) {
+      out.push('# Reusable setup: ' + pack.persistent.name, '', pack.persistent.howTo, '', '```text', pack.persistent.text, '```', '');
+    }
+    return out.join('\n');
+  }
+
+  const api = { assemble, defaultState, derive, packToMarkdown, split, SECTION_ORDER };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.PromptAssembler = api;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+(function(){
+'use strict';
+const A = window.PromptAssembler;
+const FORMAT = 'faculty-prompt-builder', FORMAT_VERSION = 1, AUTOSAVE = 'fpb::autosave';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let state = A.defaultState();
+let step = 0, tab = 0, showWhy = false;
+const visited = new Set([0]);
+
+function normalize(st){ Object.keys(st.team || {}).forEach(r => { if (!OPTIONS.perspectives.some(p => p.id === st.team[r].perspective)) { st.team[r].perspective = OPTIONS.perspectives[0].id; st.team[r].extras = null; } }); return st; }
+function merge(def, inc){
+  if (inc === null || typeof inc !== 'object' || Array.isArray(inc)) return inc === undefined ? def : inc;
+  const out = Array.isArray(def) ? [] : Object.assign({}, def);
+  for (const k of Object.keys(inc)) out[k] = (def && typeof def[k] === 'object' && def[k] !== null) ? merge(def[k], inc[k]) : inc[k];
+  return out;
+}
+const get = p => p.split('.').reduce((o,k) => o == null ? o : o[k], state);
+function set(p, v){ const ks = p.split('.'); let o = state; ks.slice(0,-1).forEach(k => { if (o[k] == null || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }); o[ks[ks.length-1]] = v; }
+const tool = () => ADAPTERS.tools.find(t => t.id === state.tool) || ADAPTERS.tools[0];
+const feats = () => Object.assign({}, tool().features, state.features || {});
+const aud = () => OPTIONS.audiences.find(a => a.id === state.audience) || OPTIONS.audiences[0];
+
+/* ---------- field helpers ---------- */
+let uid = 0;
+function text(path, label, help, ph){ const id = 'f' + (++uid);
+  return `<div class="field"><label for="${id}">${label}</label><input type="text" id="${id}" data-path="${path}" value="${esc(get(path) || '')}" placeholder="${esc(ph || '')}"${help ? ` aria-describedby="${id}h"` : ''}>${help ? `<p class="help" id="${id}h">${help}</p>` : ''}</div>`; }
+function area(path, label, help, ph){ const id = 'f' + (++uid);
+  return `<div class="field"><label for="${id}">${label}</label><textarea id="${id}" data-path="${path}" placeholder="${esc(ph || '')}"${help ? ` aria-describedby="${id}h"` : ''}>${esc(get(path) || '')}</textarea>${help ? `<p class="help" id="${id}h">${help}</p>` : ''}</div>`; }
+function num(path, label, min, max){ const id = 'f' + (++uid);
+  return `<div class="field"><label for="${id}">${label}</label><input type="number" id="${id}" data-path="${path}" data-num="1" min="${min}" max="${max}" value="${esc(get(path))}"></div>`; }
+function select(path, label, list, help, groups){ const id = 'f' + (++uid); const v = get(path);
+  let opts;
+  if (groups) { const gs = [...new Set(list.map(x => x.group))]; opts = gs.map(g => `<optgroup label="${esc(g)}">` + list.filter(x => x.group === g).map(o => `<option value="${o.id}"${o.id === v ? ' selected' : ''}>${esc(o.label)}</option>`).join('') + '</optgroup>').join(''); }
+  else opts = list.map(o => `<option value="${o.id}"${o.id === v ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+  return `<div class="field"><label for="${id}">${label}</label><select id="${id}" data-path="${path}"${help ? ` aria-describedby="${id}h"` : ''}>${opts}</select>${help ? `<p class="help" id="${id}h">${help}</p>` : ''}</div>`; }
+function radios(path, legend, list, cls){ const v = get(path); const n = 'r' + (++uid);
+  return `<fieldset><legend>${legend}</legend><div class="choices ${cls || ''}">` + list.map(o => `<label class="choice"><input type="radio" name="${n}" data-path="${path}" value="${o.id}"${o.id === v ? ' checked' : ''}><span>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span></label>`).join('') + '</div></fieldset>'; }
+function check(path, label, sub, disabled){ const on = disabled ? true : !!get(path);
+  return `<label class="choice"><input type="checkbox" ${path ? `data-path="${path}"` : ''}${on ? ' checked' : ''}${disabled ? ' disabled' : ''}><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`; }
+
+/* ---------- steps ---------- */
+const STEPS = [
+ {title:'Audience', lead:'Who are the learners?', done:() => true, render(){
+   const prior = [{id:'none',label:'Little or none'},{id:'some',label:'Some'},{id:'strong',label:'Strong'}];
+   return text('institution','Institution (optional)','Appears at the top of each material.','e.g., Lakeview Community College')
+     + text('course','Course (optional)','','e.g., BIO 110 General Biology')
+     + select('audience','Audience level', OPTIONS.audiences, aud().notes, true)
+     + radios('learner.prior','Prior knowledge of this topic', prior, 'two')
+     + text('learner.classSize','Class size (optional)','','e.g., 24')
+     + `<fieldset><legend>Learner needs</legend><div class="choices">${check('learner.ell','Class includes English learners','Adds visuals for key terms, sentence frames, and a glossary.')}</div></fieldset>`
+     + text('learner.accommodations','Accommodations to plan for (optional)','Describe needs, never student names. Example: extended time, captions, screen reader.','');
+ }},
+ {title:'Subject and scope', lead:'What are you teaching, and how much time do you have?', done:() => !!(state.discipline.trim() && state.topic.trim()), render(){
+   return text('discipline','Discipline <span aria-hidden="true">*</span>','Any subject: biology, welding, nursing, accounting, history…','e.g., Biology')
+     + text('topic','Topic <span aria-hidden="true">*</span>','Be specific. "Photosynthesis light reactions" works better than "plants".','e.g., Photosynthesis')
+     + select('scope','Scope', OPTIONS.scopes)
+     + text('seatTime','Time available','For a single session give minutes; for a module or course give weeks or hours.','e.g., 75 minutes');
+ }},
+ {title:'Existing materials', lead:'Do you already have something to start from?', done:() => true, render(){
+   const sub = {develop:'The AI develops the content from scratch.', expand:'The AI keeps your structure and expands it.', verify:'The AI reviews your materials first and reports issues before changing anything.'};
+   const f = feats();
+   return radios('existing','What do you have?', OPTIONS.existing.map(e => ({id:e.id,label:e.label,sub:sub[e.mode]})))
+     + (state.existing !== 'none' ? `<p class="info">${f.upload ? `You will attach your ${esc(OPTIONS.existing.find(e=>e.id===state.existing).noun)} in Stage 1.` : `${esc(tool().label)} cannot read attachments, so the prompt shows where to paste your text.`} Remove any student names or grades first.</p>` : '');
+ }},
+ {title:'Outcomes and standards', lead:'What should learners be able to do?', done:() => true, render(){
+   const chips = ['Common Core','NGSS','CSTA','ISTE','NICE Framework','Quality Matters','your state standards','program accreditation'];
+   return area('outcomes','Learning outcomes (optional)','One per line. Leave blank and the AI will draft outcomes for you to approve.','- Explain ...\n- Apply ...')
+     + select('bloom',"Highest Bloom's level learners should reach", OPTIONS.bloom, 'Higher levels need more practice time. Apply is a good default for most courses.')
+     + text('standards','Standards to align to (optional)','Suggested for this audience: ' + esc(aud().standardsHint) + '.','')
+     + `<div class="chips" role="group" aria-label="Add a standard">${chips.map(c => `<button type="button" class="chip" data-addstd="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>`;
+ }},
+ {title:'Materials', lead:'What should the AI produce?', done:() => OPTIONS.materials.some(m => state.materials[m.id].on), render(){
+   const m = state.materials; let h = '<fieldset><legend>Choose one or more</legend><div class="choices">';
+   h += check('materials.lesson.on','Lesson plan','Timed agenda, facilitator notes, formative checks, differentiation.');
+   if (m.lesson.on) h += `<div class="sub"><div class="choices">${check('materials.lesson.homework','Include homework or follow-up practice')}</div></div>`;
+   h += check('materials.slides.on','Slide deck','Action titles, visuals with alt text, speaker notes, built-in activities.');
+   if (m.slides.on) h += `<div class="sub">${num('materials.slides.slideCount','About how many slides?',3,80)}<div class="choices">${check('materials.slides.notes','Include speaker notes')}</div></div>`;
+   h += check('materials.assessment.on','Assessment','Quiz, exam, performance task, or rubric, mapped to outcomes.');
+   if (m.assessment.on) h += `<div class="sub">${select('materials.assessment.type','Type',OPTIONS.assessmentTypes)}${m.assessment.type==='quiz'||m.assessment.type==='exam' ? num('materials.assessment.itemCount','Number of items',3,100) + text('materials.assessment.formats','Item formats','','multiple choice and short answer') : ''}</div>`;
+   h += check('materials.interactive.on','Interactive activity','A web activity where learners make decisions and get feedback.');
+   if (m.interactive.on) h += `<div class="sub">${select('materials.interactive.type','Type',OPTIONS.interactiveTypes)}${num('materials.interactive.minutes','Minutes',3,60)}</div>`;
+   h += '</div></fieldset>';
+   if (!this.done()) h += '<p class="note">Choose at least one material.</p>';
+   return h;
+ }},
+ {title:'Development team', lead:'Choose the experts the AI plays, the perspective each brings, and any extra tasks.', done:() => true, render(){
+   const mats = state.materials; const has = id => mats[id] && mats[id].on;
+   const need = {graphic: has('slides') || has('interactive'), webdev: has('interactive')};
+   const extras = A.derive(state, OPTIONS, ADAPTERS).ctx.extras;
+   return '<p class="info">Each expert becomes a stage in your prompts. Core tasks are always included. Choosing a perspective preselects extra tasks that fit it; tick or untick any of them.</p>'
+     + OPTIONS.roles.map(r => {
+       const t = state.team[r.id] || {}; const applies = !r.needs || need[r.id]; const active = r.required || (t.on && applies);
+       const tag = r.required ? 'Always included' : !applies ? 'Not needed yet' : t.on ? 'Included' : 'Off';
+       const why = !applies ? `<p class="help" style="margin:0 0 8px">Joins when you select ${r.id === 'webdev' ? 'an interactive activity' : 'a slide deck or an interactive activity'} in step 5.</p>` : '';
+       const sel = (extras[r.id] || []).map(x => x.id);
+       const persLabel = (OPTIONS.perspectives.find(p => p.id === t.perspective) || OPTIONS.perspectives[0]).label;
+       const taskList = `<fieldset class="tasks"><legend>Extra tasks</legend><p class="help" style="margin:0 0 6px">${Array.isArray(t.extras) ? `Your own selection. <button type="button" class="linkbtn" data-resetextras="${r.id}">Use ${esc(persLabel)} defaults</button>` : `Preselected for the ${esc(persLabel)} perspective.`}</p><div class="choices two">`
+         + r.tasks.map(x => `<label class="choice"><input type="checkbox" data-extra="${r.id}:${x.id}"${sel.includes(x.id) ? ' checked' : ''}><span>${esc(x.label)}<small>${esc(x.text)}</small></span></label>`).join('') + '</div></fieldset>';
+       return `<section class="role${active ? '' : ' off'}" aria-label="${esc(r.label)}"><h3>${esc(r.label)}<span class="tag">${tag}</span></h3><p>${esc(r.desc)}</p>`
+         + (r.required ? '' : `<div class="choices">${check('team.' + r.id + '.on', 'Include the ' + r.label.toLowerCase().replace('ada', 'ADA'))}</div>`.replace('class="choice"', 'class="choice top"'))
+         + why
+         + (r.required || t.on ? radios('team.' + r.id + '.perspective', 'Perspective', OPTIONS.perspectives, 'two')
+             + `<p class="core"><b>Core tasks, always included:</b> ${esc(r.core)}.</p>` + taskList : '')
+         + '</section>';
+     }).join('');
+ }},
+ {title:'Teaching approach', lead:'How will the material be taught?', done:() => true, render(){
+   return select('approach','Teaching approach', OPTIONS.approaches, 'If unsure, let the instructional designer recommend one. It will explain why.')
+     + select('modality','Modality', OPTIONS.modalities);
+ }},
+ {title:'AI tool', lead:'Which AI tool will you paste the prompts into?', done:() => true, render(){
+   const f = feats(); const t = tool();
+   const fl = [['upload','Can read files I attach'],['canvas','Has a live preview or document workspace (artifact or Canvas)'],['web','Can search the web'],['images','Can create images'],['files','Can create Word or PowerPoint files to download']];
+   return radios('tool','AI tool', ADAPTERS.tools.map(x => ({id:x.id,label:x.label})), 'two')
+     + `<fieldset><legend>What your version of ${esc(t.label)} can do</legend><p class="help" style="margin:0 0 8px">Prefilled for ${esc(t.label)}. Untick anything your plan or institution has turned off.</p><div class="choices">`
+     + fl.map(([k,l]) => `<label class="choice"><input type="checkbox" data-feat="${k}"${f[k] ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('') + '</div></fieldset>'
+     + `<p class="help">Tool details last checked ${esc(ADAPTERS.lastVerified)}.</p>`;
+ }},
+ {title:'Quality and policy', lead:'Standards every material must meet.', done:() => true, render(){
+   const styles = ['APA 7','MLA 9','Chicago','IEEE'].map(s => ({id:s,label:s}));
+   return `<fieldset><legend>Always included</legend><div class="choices">${check(null,'WCAG 2.2 AA accessibility','Required for every material. Cannot be turned off.',true)}</div></fieldset>`
+     + text('quality.readingLevel','Reading level for learner text','Leave blank to use the default for your audience: ' + esc(aud().reading) + '.','')
+     + text('quality.tone','Tone','','warm, plain, and professional')
+     + `<fieldset><legend>Sources and disclosure</legend><div class="choices">${check('quality.citations','Require credible sources with citations')}${check('quality.disclosure','Add an AI-use disclosure line','"Prepared with assistance from ' + tool().label + ' and reviewed by the instructor."')}</div></fieldset>`
+     + (state.quality.citations ? select('quality.citationStyle','Citation style', styles) : '');
+ }},
+ {title:'Review and export', lead:'Copy your prompts, or save them for later.', done:() => true, render(){
+   const miss = STEPS.map((s,i) => s.done() ? null : i).filter(i => i !== null);
+   return (miss.length ? `<p class="note">Still needed: ${miss.map(i => `<a href="#" data-goto="${i}">${esc(STEPS[i].title)}</a>`).join(', ')}.</p>` : '<p class="info">Your prompt pack is ready. Paste the stages in order, in one conversation, and check the AI\'s work at each checkpoint.</p>')
+     + radios('packMode','Prompt style', [{id:'full',label:'Step by step (recommended)',sub:'Separate prompts with a checkpoint after each. Best results.'},{id:'quick',label:'Quick prompt',sub:'One prompt, no checkpoints. Faster, but check the result carefully.'}])
+     + `<div class="export"><button type="button" class="btn primary" data-act="copyall">Copy all prompts</button><button type="button" class="btn" data-act="md">Download as Markdown</button><button type="button" class="btn" data-act="txt">Download as text</button><button type="button" class="btn" data-act="save">Save settings file</button></div>`
+     + '<p class="help">A settings file stores your choices so you, or colleagues in your department, can reopen and reuse them with "Open settings".</p>';
+ }}
+];
+
+/* ---------- rendering ---------- */
+function renderNav(){
+  visited.add(step);
+  $('#stepList').innerHTML = STEPS.map((s,i) => { const ok = s.done() && visited.has(i) && i < STEPS.length-1, need = !s.done();
+    return `<li><button type="button" data-step="${i}" class="${ok ? 'done' : need ? 'need' : ''}"${i === step ? ' aria-current="step"' : ''}><span class="num" aria-hidden="true">${ok ? '✓' : i+1}</span><span class="lbl">${esc(s.title)}</span><span class="sr">${ok ? ' (done)' : need ? ' (needs an answer)' : ''}</span></button></li>`; }).join('');
+}
+function renderForm(focus){
+  const s = STEPS[step];
+  $('#form').innerHTML = `<h2>Step ${step+1}: ${esc(s.title)}</h2><p class="lead">${esc(s.lead)}</p>${s.render.call(s)}<div class="navbtns">${step > 0 ? `<button type="button" class="btn" data-nav="-1">Back</button>` : '<span></span>'}${step < STEPS.length-1 ? `<button type="button" class="btn primary" data-nav="1">Next: ${esc(STEPS[step+1].title)}</button>` : ''}</div>`;
+  if (focus) $('#form').focus();
+}
+let pack;
+function renderPreview(){
+  pack = A.assemble(state, OPTIONS, ADAPTERS, FRAGMENTS);
+  const short = {setup:'Setup', sme:'Content', id:'Design', visual:'Visuals', a11y:'Accessibility', review:'Review', quick:'Quick prompt'};
+  const tabs = pack.stages.map(s => { const m = s.title.match(/^Stage (\w+): (.*)$/); return {id:s.id, label: m ? m[1] + ' ' + (short[s.id] || m[2]) : s.title}; });
+  if (pack.persistent.available) tabs.push({id:'persistent', label:'Reusable setup'});
+  if (tab >= tabs.length) tab = 0;
+  $('#tabs').innerHTML = tabs.map((t,i) => `<button type="button" role="tab" id="tab${i}" aria-selected="${i===tab}" tabindex="${i===tab?0:-1}" data-tab="${i}">${esc(t.label)}</button>`).join('');
+  $('#pbody').setAttribute('aria-labelledby', 'tab' + tab);
+  const total = pack.stages.reduce((n,s) => n + s.parts.length, 0);
+  $('#pmeta').textContent = `${tool().label} · ${total} message${total>1?'s':''}`;
+  let h = '';
+  if (tabs[tab].id === 'persistent') {
+    const p = pack.persistent;
+    h = `<p class="before"><b>Set up once, reuse all semester.</b> ${esc(p.howTo)}</p><div class="ptools"><button type="button" class="btn small" data-copy="persistent">Copy instructions</button><span class="help">${p.chars.toLocaleString()} of ${p.budget.toLocaleString()} characters</span></div>${p.trimmed ? `<p class="info">${esc(p.trimmed)}</p>` : ''}<pre class="prompt">${esc(p.text)}</pre><p class="checkpoint">After setup, start a conversation with your ${esc(p.name)} and just name the topic, time, and materials you need.</p>`;
+  } else {
+    const s = pack.stages[tab];
+    h = `<p class="before"><b>Before you paste:</b> ${esc(s.facultyNote)}</p>`;
+    h += `<div class="ptools">${s.parts.length > 1 ? s.parts.map((p,i) => `<button type="button" class="btn small" data-copy="${tab}:${i}">Copy message ${i+1} of ${s.parts.length}</button>`).join('') : `<button type="button" class="btn small" data-copy="${tab}">Copy this prompt</button>`}<label><input type="checkbox" id="whyToggle"${showWhy?' checked':''}> Explain each part</label></div>`;
+    if (s.parts.length > 1) h += `<p class="info">This stage is long for ${esc(tool().label)}, so it is split into ${s.parts.length} messages. Send them in order.</p>`;
+    h += s.parts.map(p => `<pre class="prompt">${esc(p)}</pre>`).join('');
+    if (showWhy) {
+      const items = A.SECTION_ORDER.flatMap(sec => (s.sections[sec] || []).map(x => `<li><b>${esc(FRAGMENTS.sectionLabels[sec])}:</b> ${esc(x.why)}</li>`));
+      h += items.length ? `<ul class="why" aria-label="Why each part is included">${items.join('')}</ul>` : '<p class="help">Explanations are shown in step-by-step mode.</p>';
+    }
+    h += `<p class="checkpoint"><b>Checkpoint:</b> ${esc(s.facultyCheck)}</p>`;
+  }
+  $('#pbody').innerHTML = h;
+}
+function renderAll(focus){ renderNav(); renderForm(focus); renderPreview(); }
+function update(){ renderNav(); renderPreview(); autosave(); }
+
+/* ---------- persistence ---------- */
+function autosave(){ try { localStorage.setItem(AUTOSAVE, JSON.stringify(state)); status('Draft saved in this browser'); } catch(e) {} }
+let stT; function status(m){ $('#status').textContent = m; clearTimeout(stT); stT = setTimeout(() => $('#status').textContent = '', 2500); }
+function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
+function download(name, body, type){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], {type})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const slug = () => (state.topic || 'prompts').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40) || 'prompts';
+function saveFile(){ download(slug() + '.promptbuilder.json', JSON.stringify({format:FORMAT, version:FORMAT_VERSION, saved:new Date().toISOString(), state}, null, 2), 'application/json'); toast('Settings file saved'); }
+function loadText(txt){
+  try { const o = JSON.parse(txt); const inc = o && o.format === FORMAT ? o.state : null; if (!inc) throw 0;
+    state = normalize(merge(A.defaultState(), inc)); step = 0; tab = 0; STEPS.forEach((_,i) => visited.add(i)); renderAll(true); autosave(); toast('Settings opened'); }
+  catch(e) { toast('That file is not a Faculty Prompt Builder settings file.'); }
+}
+function asText(){ return pack.stages.map(s => `===== ${s.title} =====\nBefore you paste: ${s.facultyNote}\n\n` + s.parts.map((p,i) => (s.parts.length>1 ? `--- Message ${i+1} of ${s.parts.length} ---\n` : '') + p).join('\n\n') + `\n\nCheckpoint: ${s.facultyCheck}`).join('\n\n\n') + (pack.persistent.available ? `\n\n\n===== Reusable setup: ${pack.persistent.name} =====\n${pack.persistent.howTo}\n\n${pack.persistent.text}` : ''); }
+async function copy(t){ try { await navigator.clipboard.writeText(t); toast('Copied'); } catch(e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Copied'); } catch(_) { toast('Copy failed. Select the text and copy it.'); } ta.remove(); } }
+
+/* ---------- events ---------- */
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.dataset || !el.dataset.path || el.type === 'radio' || el.type === 'checkbox' || el.tagName === 'SELECT') return;
+  set(el.dataset.path, el.dataset.num ? Math.max(+el.min || 0, Math.min(+el.max || 999, parseInt(el.value,10) || 0)) : el.value); update();
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'whyToggle') { showWhy = el.checked; renderPreview(); return; }
+  if (el.dataset && el.dataset.extra) {
+    const [r, id] = el.dataset.extra.split(':');
+    const cur = A.derive(state, OPTIONS, ADAPTERS).ctx.extras[r].map(x => x.id).filter(x => x !== id);
+    if (el.checked) cur.push(id);
+    state.team[r].extras = cur; renderForm(false); update();
+    const again = document.querySelector(`[data-extra="${el.dataset.extra}"]`); if (again) again.focus(); return;
+  }
+  if (el.dataset && el.dataset.feat) { state.features = Object.assign({}, feats(), {[el.dataset.feat]: el.checked}); update(); return; }
+  if (!el.dataset || !el.dataset.path) return;
+  if (el.type === 'checkbox') set(el.dataset.path, el.checked);
+  else if (el.type === 'radio' || el.tagName === 'SELECT') set(el.dataset.path, el.value);
+  else return;
+  if (el.dataset.path === 'tool') state.features = null;
+  const pm = el.dataset.path.match(/^team\.(\w+)\.perspective$/); if (pm) state.team[pm[1]].extras = null;
+  const keep = el.id || null;
+  renderForm(false); update();
+  // restore focus to the same control after re-render
+  const again = keep && document.getElementById(keep) ? document.getElementById(keep) : document.querySelector(`[data-path="${el.dataset.path}"]${el.type==='radio' ? `[value="${el.value}"]` : ''}`);
+  if (again) again.focus();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button, a[data-goto]'); if (!b) return;
+  if (b.dataset.step) { step = +b.dataset.step; renderNav(); renderForm(true); }
+  else if (b.dataset.nav) { step += +b.dataset.nav; renderNav(); renderForm(true); }
+  else if (b.dataset.goto) { e.preventDefault(); step = +b.dataset.goto; renderNav(); renderForm(true); }
+  else if (b.dataset.tab) { tab = +b.dataset.tab; renderPreview(); document.getElementById('tab' + tab).focus(); }
+  else if (b.dataset.resetextras) { state.team[b.dataset.resetextras].extras = null; renderForm(false); update(); }
+  else if (b.dataset.addstd) { const cur = state.standards.trim(); if (!cur.includes(b.dataset.addstd)) state.standards = cur ? cur + '; ' + b.dataset.addstd : b.dataset.addstd; renderForm(false); update(); }
+  else if (b.dataset.copy) { const v = b.dataset.copy; if (v === 'persistent') copy(pack.persistent.text); else { const [si, pi] = v.split(':'); const s = pack.stages[+si]; copy(pi === undefined ? s.parts.join('\n\n') : s.parts[+pi]); } }
+  else if (b.dataset.act === 'copyall') copy(asText());
+  else if (b.dataset.act === 'md') download(slug() + '-prompts.md', A.packToMarkdown(pack, state), 'text/markdown');
+  else if (b.dataset.act === 'txt') download(slug() + '-prompts.txt', asText(), 'text/plain');
+  else if (b.dataset.act === 'save' || b.id === 'btnSave') saveFile();
+  else if (b.id === 'btnLoad') $('#fileIn').click();
+  else if (b.id === 'btnNew') { if (confirm('Clear all choices and start over?')) { state = A.defaultState(); step = 0; tab = 0; visited.clear(); try { localStorage.removeItem(AUTOSAVE); } catch(_) {} renderAll(true); } }
+});
+$('#tabs').addEventListener('keydown', e => {
+  const n = $('#tabs').children.length; let t = tab;
+  if (e.key === 'ArrowRight') t = (tab + 1) % n; else if (e.key === 'ArrowLeft') t = (tab - 1 + n) % n; else if (e.key === 'Home') t = 0; else if (e.key === 'End') t = n - 1; else return;
+  e.preventDefault(); tab = t; renderPreview(); document.getElementById('tab' + tab).focus();
+});
+$('#fileIn').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => loadText(r.result); r.readAsText(f); e.target.value = ''; });
+
+/* ---------- start ---------- */
+try { const saved = localStorage.getItem(AUTOSAVE); if (saved) { state = normalize(merge(A.defaultState(), JSON.parse(saved))); STEPS.forEach((_,i) => visited.add(i)); setTimeout(() => status('Restored your last draft'), 50); } } catch(e) {}
+window.__fpb = { get state(){ return state; }, get pack(){ return pack; }, loadText };
+renderAll(false);
+})();
+</script>
+</body>
+</html>
